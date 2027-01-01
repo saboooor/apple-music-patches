@@ -49,10 +49,16 @@ AutoMix matches beats, swaps the bass between songs and eases the next track bac
 
 **Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.
 
+**Verbose mode** is off by default. Turn it on to see live status on the Now Playing artwork and above the mini-player. Lyrics and Queue show a shorter status above the track when there’s room. The settings dialog also shows a live preview.
+
+**Ready ✨** shows the planned overlap, loop length, effects and the times where the songs meet. Once the mix starts, the display follows the selected cue and shows progress. If Apple Music handles the transition, the status explains why.
+
+Select **Now Playing swipe gestures** separately to change tracks by swiping left or right on the mini-player or the track info at the top of Lyrics and Queue.
+
 <details>
 <summary>See the AutoMix settings</summary>
 <br>
-<img src=".github/assets/automix.png" alt="AutoMix switches for beat matching, beat looping, longer skips and softening overlapping vocals" width="310">
+<img src=".github/assets/automix.png" alt="AutoMix settings with Verbose mode showing a ready eight-second mix and a two-beat loop" width="310">
 </details>
 
 A locally signed APK may require a separate installation. Uninstalling Apple Music removes its local data and offline downloads. The [test notes](integration/automix/README.md) describe what has been verified with an emulator.
@@ -68,7 +74,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START -->
-> **[v1.16.0](https://github.com/saboooor/apple-music-patches/releases/tag/v1.16.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;47 patches total
+> **[v1.17.0-dev.1](https://github.com/saboooor/apple-music-patches/releases/tag/v1.17.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;47 patches total
 <details>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;45 patches</summary>
 <br>
@@ -88,7 +94,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | [Android Auto full playback queue](#android-auto-full-playback-queue) | Show all upcoming tracks in a single scrollable Android Auto playback queue. |  |
 | [Apple Music clone support](#apple-music-clone-support) | Use with Morphe's Clone app to install a separately signed copy alongside Apple Music. |  |
 | [Audio quality signal path](#audio-quality-signal-path) | Shows the live audio signal path (current output, source format, resampling, playback device, connected hardware, and Bluetooth codec) when you tap a Now Playing quality badge. |  |
-| [AutoMix](#automix) | Adds beat matching, optional beat loops, adaptive cues, bass swaps and vocal ducking to Automatic crossfade. |  |
+| [AutoMix](#automix) | Adds beat matching, beat loops, adaptive cues, bass swaps and vocal ducking to Automatic crossfade. Verbose mode shows live transition status. |  |
 | [Binaural playback](#binaural-playback) | Adds the Now Playing quality switch and automatic binaural streaming for headphones and optional speakers on Android 13 or later. |  |
 | [Blur unfocused lyrics](#blur-unfocused-lyrics) | Blurs unfocused synced lyrics during playback. Can be turned off in Lyrics settings. Requires Android 12 or later. |  |
 | [Classic Replay highlight reel](#classic-replay-highlight-reel) | Renders Apple Music Replay 2026 (and newer) highlight reels in the classic 2025, 2024, or 2023 format—or the original 2026 format—via an in-Replay switcher with accurate year branding, localized strings, image/video sharing, and an optional toggle to apply the chosen format to earlier years (2022–2025). |  |
@@ -115,7 +121,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | [Mini-player previous button](#mini-player-previous-button) | Adds Apple Music's previous track button to the left of play/pause in the phone mini-player. |  |
 | [Minimize bottom bar on scroll](#minimize-bottom-bar-on-scroll) | Combines the mini-player and bottom tabs into one row when scrolling down on phones. The left button can follow the current tab or open a tab you choose. |  |
 | [Music recommendations](#music-recommendations) | Adds a Library section with Apple Music songs picked from listening history, favorite genres and related artists. |  |
-| [Now Playing swipe gestures](#now-playing-swipe-gestures) | Adds left/right swipe to change tracks and upward swipe to open lyrics or playback queue on Now Playing. |  |
+| [Now Playing swipe gestures](#now-playing-swipe-gestures) | Swipe left or right to change tracks on Now Playing, the mini-player, or the track header in Lyrics and Queue. Swipe up on Now Playing to open Lyrics or Queue. |  |
 | [On-device pronunciation guides](#on-device-pronunciation-guides) | Generates on-device pronunciation guides for Apple Music, custom, and external lyrics (offline Japanese Kuromoji dictionary and Android ICU) with word-synced karaoke and unsynced lyrics support. |  |
 | [On-device vocal separation](#on-device-vocal-separation) | Adds a vocal and accompaniment mix slider to the lyrics screen. Supports stereo and Dolby Atmos PCM after a one-time model download. |  |
 | [Playback history](#playback-history) | Adds a Library section for browsing and playing recently played Apple Music tracks. |  |

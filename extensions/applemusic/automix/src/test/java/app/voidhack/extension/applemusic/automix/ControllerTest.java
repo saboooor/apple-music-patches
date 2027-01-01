@@ -2,6 +2,8 @@ package app.voidhack.extension.applemusic.automix;
 
 import static org.junit.Assert.*;
 
+import app.voidhack.extension.applemusic.automix.MixStatus.Stage;
+
 import com.apple.android.music.mediaapi.models.AudioAnalysis;
 import com.apple.android.music.mediaapi.models.audioanalysis.attributes.Beats;
 import com.apple.android.music.playback.model.PlayerMediaItem;
@@ -127,6 +129,8 @@ public class ControllerTest {
     @After public void clear() {
         AutoMix.reset(host);
         Settings.enabled = true;
+        Settings.verbose = false;
+        Settings.beatLoops = true;
     }
 
     @Test public void playbackUsesMediaClockAndRestoresPitchSpeedAndDsp() {
@@ -168,16 +172,19 @@ public class ControllerTest {
     @Test public void staleTimedOutOrInaccurateSeeksDoNotStart() {
         host.compose();
         assertEquals(-1, host.start(100_000));
+        assertEquals(Stage.LATE, MixStatus.current().stage());
         assertEquals(-1, host.in.sought);
         host.compose();
         host.in.buffered = 900_000;
         assertEquals(-1, host.start(1));
         assertEquals(-1, host.in.sought);
+        assertEquals(Stage.BUFFER, MixStatus.current().stage());
         host.in.buffered = 12_000_000;
         host.in.seekError = 250_000;
         host.compose();
         assertEquals(-1, host.start(1));
         assertEquals(0, host.in.sought);
+        assertEquals(Stage.SEEK, MixStatus.current().stage());
         assertEquals(FadePhase.IDLE, host.fadePhase);
     }
 
@@ -228,6 +235,7 @@ public class ControllerTest {
         BlendProcessor.forRenderer(host.a).encoding = StereoBlend.PCM_FLOAT;
         host.compose();
         assertEquals(-1, host.start(1));
+        assertEquals(Stage.OUTPUT, MixStatus.current().stage());
         assertEquals(-1, host.in.sought);
     }
 
@@ -251,5 +259,92 @@ public class ControllerTest {
         assertEquals(1, host.b.parameters.speed, 0);
         assertSame(StereoBlend.Shape.FLAT, BlendProcessor.forRenderer(host.b).shape);
         assertFalse(host.tick(4_000_000));
+    }
+
+    @Test public void verboseReportFollowsTheLivePairAndMediaClock() {
+        Settings.verbose = true;
+        AutoMix.begin(host, host.previous, host.next);
+        MixStatus report = MixStatus.current();
+        assertEquals(Stage.ANALYZING, report.stage());
+        AutoMix.feature(host, analysis(120, 0), 180_000);
+        AutoMix.feature(host, analysis(128, 225), 180_000);
+        assertEquals(Stage.PREPARING, report.stage());
+        assertEquals(0, host.start(-1));
+        assertEquals(Stage.READY, report.stage());
+        assertEquals(172_000, report.details.startMs);
+        assertEquals(8000, report.details.durationMs);
+        assertEquals(225, report.details.cueMs);
+        assertEquals(2, report.details.loopBeats);
+        assertTrue(report.details.ramp);
+        assertEquals(1, host.start(1));
+        assertEquals(Stage.STARTING, report.stage());
+        assertTrue(host.tick(2_000_000));
+        assertEquals(Stage.MIXING, report.stage());
+        assertEquals(25, report.percent);
+        host.paused = true;
+        assertTrue(host.tick(4_000_000));
+        assertEquals(Stage.PAUSED, report.stage());
+        assertEquals(25, report.percent);
+        host.paused = false;
+        assertTrue(host.tick(6_000_000));
+        assertEquals(75, report.percent);
+        assertTrue(host.tick(8_000_000));
+        assertEquals(Stage.FINISHED, report.stage());
+        assertEquals(100, report.percent);
+        AutoMix.reset(host);
+        assertEquals(Stage.WAITING, MixStatus.current().stage());
+        assertNull(MixStatus.current().details);
+    }
+
+    @Test public void analysisFailureDoesNotInventATempoMismatch() {
+        AutoMix.begin(host, host.previous, host.next);
+        AutoMix.feature(host, null, 180_000);
+        AutoMix.feature(host, analysis(128, 0), 180_000);
+        assertEquals(Stage.METADATA, MixStatus.current().stage());
+        AutoMix.begin(host, host.previous, host.next);
+        AutoMix.feature(host, analysis(120, 0), 180_000);
+        AutoMix.feature(host, analysis(140, 0), 180_000);
+        assertEquals(Stage.TEMPO, MixStatus.current().stage());
+        assertEquals(-1, host.start(1));
+    }
+
+    @Test public void repeatAlbumManualAndNoNextAreDistinct() {
+        Settings.verbose = true;
+        AutoMix.begin(host, host.previous, null);
+        assertEquals(Stage.NO_NEXT, MixStatus.current().stage());
+        AutoMix.begin(host, host.previous, host.previous);
+        assertEquals(Stage.SAME_SONG, MixStatus.current().stage());
+        host.previous.album = host.next.album = "album";
+        AutoMix.begin(host, host.previous, host.next);
+        assertEquals(Stage.ALBUM, MixStatus.current().stage());
+        AutoMix.mode(host, 1);
+        assertEquals(Stage.AUTOMATIC, MixStatus.current().stage());
+        AutoMix.mode(host, 0);
+        AutoMix.eligibility(host, false);
+        assertEquals(Stage.INELIGIBLE, MixStatus.current().stage());
+        AutoMix.eligibility(host, true);
+        assertEquals(Stage.WAITING, MixStatus.current().stage());
+    }
+
+    @Test public void lateCallbacksAndUnrelatedResetsCannotReplaceTheNewPair() {
+        Host other = new Host();
+        AutoMix.begin(other, other.previous, other.next);
+        host.compose();
+        assertEquals(0, host.start(-1));
+        AutoMix.feature(other, null, 180_000);
+        AutoMix.reset(other);
+        assertEquals(Stage.READY, MixStatus.current().stage());
+        assertEquals(225, MixStatus.current().details.cueMs);
+    }
+
+    @Test public void turningLoopsOffBeforeTheMixChangesTheLiveReport() {
+        host.compose();
+        assertEquals(0, host.start(-1));
+        Settings.beatLoops = false;
+        assertEquals(1, host.start(1));
+        host.tick(1_000_000);
+        assertEquals(Stage.MIXING, MixStatus.current().stage());
+        assertEquals(0, MixStatus.current().details.loopBeats);
+        assertEquals(12, MixStatus.current().percent);
     }
 }

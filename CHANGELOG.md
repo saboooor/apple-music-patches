@@ -1,3 +1,10 @@
+## [1.17.0-dev.1](https://github.com/saboooor/apple-music-patches/compare/v1.16.0...v1.17.0-dev.1) (2027-01-01)
+
+### ✨ New Features
+
+* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([7442577](https://github.com/saboooor/apple-music-patches/commit/7442577df4cd36883556f6417e51cc19c0af026c))
+* show live AutoMix status and transition details in verbose mode ([931ab65](https://github.com/saboooor/apple-music-patches/commit/931ab65b2e948dbd0a9b12050f10218ffaadbe5b))
+
 ## [1.16.0](https://github.com/saboooor/apple-music-patches/compare/v1.15.0...v1.16.0) (2027-01-01)
 
 ### ✨ New Features

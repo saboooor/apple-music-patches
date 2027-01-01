@@ -63,7 +63,24 @@ final class Planner {
         }
     }
 
+    // Record how far the best candidate got during the existing grid search. A rejected
+    // cue is not necessarily a tempo mismatch, even when both tracks have BPM metadata.
+    static final class Search {
+        boolean outgoingPulse, introSearched, incomingPulse, matched;
+
+        MixStatus.Stage reason() {
+            if (!outgoingPulse) return MixStatus.Stage.CURRENT_BEAT;
+            if (introSearched && !incomingPulse) return MixStatus.Stage.NEXT_BEAT;
+            if (incomingPulse && !matched) return MixStatus.Stage.TEMPO;
+            return MixStatus.Stage.NO_CUE;
+        }
+    }
+
     static Plan choose(Track out, Track in, boolean extended) {
+        return choose(out, in, extended, new Search());
+    }
+
+    static Plan choose(Track out, Track in, boolean extended, Search search) {
         if (out == null || in == null) return null;
         double harmonic = MixRules.harmony(out.key, in.key);
         double risk = Double.isFinite(out.melody) && Double.isFinite(in.melody)
@@ -73,14 +90,14 @@ final class Planner {
         // Prefer the last clean bar before a known long fade, never an arbitrary part of the chorus.
         if (extended && count == 16 && out.duration >= 60_000 &&
                 out.fadeEdge >= earliest && out.duration - out.fadeEdge > 4_000) {
-            Plan early = ending(out, in, out.fadeEdge, earliest, count, harmonic, risk, true, true);
+            Plan early = ending(out, in, out.fadeEdge, earliest, count, harmonic, risk, true, true, search);
             if (early != null) return early;
         }
-        return ending(out, in, out.duration, earliest, count, harmonic, risk, extended, false);
+        return ending(out, in, out.duration, earliest, count, harmonic, risk, extended, false, search);
     }
 
     private static Plan ending(Track out, Track in, long end, long earliest, int count,
-                               double harmonic, double risk, boolean extended, boolean early) {
+                               double harmonic, double risk, boolean extended, boolean early, Search search) {
         // Use downbeats if both grids contain a suitable one. A bare beat is the fallback.
         for (int[] grid : new int[][] { out.bars, out.beats }) {
             for (int i = grid.length - 1; i >= 0; i--) {
@@ -89,13 +106,14 @@ final class Planner {
                 if (start >= end - 1800) continue;
                 Pulse pulse = measure(out, start);
                 if (pulse == null) continue;
+                search.outgoingPulse = true;
                 int beats = count;
                 while (beats >= 8 && (beats * pulse.ms > 16_000 ||
                         beats * pulse.ms > Math.min(out.duration, in.duration) / 3.0)) beats -= 4;
                 if (beats < 8) continue;
                 long length = Math.round(beats * pulse.ms);
                 if (start + length > end + 20 || start + length < end - 4 * pulse.ms - 100) continue;
-                List<Cue> cues = entries(out, in, start, pulse, length, harmonic, risk, extended, early);
+                List<Cue> cues = entries(out, in, start, pulse, length, harmonic, risk, extended, early, search);
                 if (!cues.isEmpty()) return new Plan(start, length, risk, cues);
             }
         }
@@ -103,21 +121,25 @@ final class Planner {
     }
 
     private static List<Cue> entries(Track out, Track in, int start, Pulse pulse, long length,
-                                     double harmonic, double risk, boolean extended, boolean early) {
+                                     double harmonic, double risk, boolean extended, boolean early, Search search) {
         List<Cue> cues = new ArrayList<>();
         double leadDb = out.level(start, length);
         long last = Math.min(extended ? 60_000 : 4_000, in.duration / 3);
         double energy = Double.isFinite(out.energy) && Double.isFinite(in.energy)
                 ? 1 - Math.abs(out.energy - in.energy) : 0.5;
         if (early && (energy < 0.65 || pulse.confidence < 0.8)) return cues;
+        search.introSearched = true;
         for (int[] grid : new int[][] { in.bars, in.beats }) {
             for (int cue : grid) {
                 if (cue > last) break;
                 if (grid == in.beats && !cues.isEmpty() && cue > 1_000 && in.bars.length > 0) break;
                 Pulse next = measure(in, cue);
                 if (next == null) continue;
+                search.incomingPulse = true;
                 double speed = MixRules.match(pulse.ms, next.ms, 1.0, LIMIT);
-                if (speed == 0 || cue + length * Math.max(speed, 1.0) + MIN_HEADROOM_MS >= in.duration) continue;
+                if (speed == 0) continue;
+                search.matched = true;
+                if (cue + length * Math.max(speed, 1.0) + MIN_HEADROOM_MS >= in.duration) continue;
                 if (early && (next.confidence < 0.8 || Math.abs(speed - 1) > 0.04)) continue;
                 double followDb = in.level(cue, length);
                 if (leadDb < -52 || followDb < -52) continue;
