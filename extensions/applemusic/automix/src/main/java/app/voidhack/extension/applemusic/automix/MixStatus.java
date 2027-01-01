@@ -12,12 +12,12 @@ final class MixStatus {
     enum Stage {
         WAITING, AUTOMATIC, NO_NEXT, INELIGIBLE, SAME_SONG, ALBUM, ANALYZING,
         METADATA, CURRENT_BEAT, NEXT_BEAT, TEMPO, NO_CUE, PREPARING, READY,
-        BUFFER, OUTPUT, LATE, SEEK, FALLBACK, STARTING, MIXING, PAUSED, FINISHED;
+        BUFFER, OUTPUT, CLOCK, SPEED, LATE, SEEK, FALLBACK, STARTING, MIXING, PAUSED, FINISHED;
 
         boolean stock() {
             switch (this) {
                 case METADATA: case CURRENT_BEAT: case NEXT_BEAT: case TEMPO: case NO_CUE:
-                case BUFFER: case OUTPUT: case LATE: case SEEK: case FALLBACK: return true;
+                case BUFFER: case OUTPUT: case CLOCK: case SPEED: case LATE: case SEEK: case FALLBACK: return true;
                 default: return false;
             }
         }
@@ -50,6 +50,7 @@ final class MixStatus {
     private volatile Stage stage;
     volatile Details details;
     volatile int percent;
+    volatile boolean floatTempo;
 
     private MixStatus(AudioFadeControl control, Stage stage) {
         owner = new WeakReference<>(control);

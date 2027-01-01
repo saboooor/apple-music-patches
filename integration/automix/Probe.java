@@ -100,6 +100,127 @@ public class Probe extends Instrumentation {
         ok(ctor.newInstance(control) != null, "runtime fade controller fields");
     }
 
+    static final int PCM24 = 0x20000000, PCM32 = 0x30000000, FLOAT = 4;
+
+    // Use the sink's actual format selection, checkpoint and processor activation.
+    // This catches a silently bypassed float path even if direct processor tests pass.
+    Object[] configure(Object sink, int encoding, int rate) throws Exception {
+        Class<?> host = sink.getClass();
+        host.getMethod("configure", int.class, int.class, int.class, int.class,
+                int[].class, int.class, int.class).invoke(sink, encoding, 2, rate, 65536, null, 0, 0);
+        Class<?> params = type(EX + "PlaybackParameters");
+        method(host, "applyPlaybackParameters", params, long.class)
+                .invoke(sink, params.getField("DEFAULT").get(null), 0L);
+        return (Object[]) get(sink, "activeAudioProcessors");
+    }
+
+    // The quiet test tone has 24-bit precision. A 16-bit intermediate would lose it.
+    void sample(ByteBuffer pcm, int encoding, int value) {
+        if (encoding == PCM24) pcm.put((byte) value).putShort((short) (value >> 8));
+        else if (encoding == PCM32) pcm.putInt(value << 8);
+        else pcm.putFloat(value / 8388608f);
+    }
+
+    void floatAudio(int encoding, int rate, float speed) throws Exception {
+        String label = (encoding == PCM24 ? "24-bit" : encoding == PCM32 ? "32-bit" : "float")
+                + " at " + rate + " Hz";
+        Class<?> api = type(AUDIO + "AudioProcessor");
+        Class<?> host = type(AUDIO + "DefaultAudioSink");
+        Object empty = Array.newInstance(api, 0);
+        Object sink = host.getConstructor(type(AUDIO + "AudioCapabilities"), empty.getClass(),
+                boolean.class, boolean.class).newInstance(null, empty, true, false);
+        Object[] chain = configure(sink, encoding, rate);
+        Object config = get(sink, "configuration");
+        ok((Boolean) get(config, "processingEnabled") && !(Boolean) get(config, "canApplyPlaybackParameters")
+                && (Integer) get(config, "outputEncoding") == FLOAT
+                && (Integer) get(config, "outputSampleRate") == rate, "float output for " + label);
+        Object last = chain[chain.length - 1];
+        ok(last.getClass() == type(EXT + "BlendProcessor")
+                && (encoding == FLOAT || chain[0].getClass() == type(AUDIO + "FloatResamplingAudioProcessor")),
+                "active lossless chain for " + label);
+        Object bus = get(last, "bus");
+        put(bus, "shape", method(type(EXT + "StereoBlend$Shape"), "at", double.class, boolean.class,
+                double.class).invoke(null, .12, false, 0.0));
+        put(bus, "speed", speed);
+        Method queue = api.getMethod("queueInput", ByteBuffer.class), read = api.getMethod("getOutput");
+        ByteBuffer block = ByteBuffer.allocateDirect(1024 * 8).order(ByteOrder.nativeOrder());
+        ByteBuffer result = ByteBuffer.allocateDirect(rate * 9).order(ByteOrder.nativeOrder());
+        for (int frame = 0; frame < rate;) {
+            block.clear();
+            int end = Math.min(rate, frame + 1024);
+            for (; frame < end; frame++) {
+                int x = (int) Math.round(64 * Math.sin(2 * Math.PI * frame * 440 / rate));
+                sample(block, encoding, x);
+                sample(block, encoding, -x);
+            }
+            block.flip();
+            ByteBuffer input = block;
+            for (Object processor : chain) {
+                queue.invoke(processor, input);
+                if (input.hasRemaining()) throw new AssertionError("unconsumed PCM for " + label);
+                input = (ByteBuffer) read.invoke(processor);
+            }
+            result.put(input);
+        }
+        api.getMethod("queueEndOfStream").invoke(last);
+        // The sink calls queueInput with an empty buffer during its final drain.
+        queue.invoke(last, block);
+        ByteBuffer tail = (ByteBuffer) read.invoke(last);
+        ok(tail.hasRemaining() && (Boolean) api.getMethod("isEnded").invoke(last), "drain " + label);
+        result.put(tail).flip();
+        int frames = result.remaining() / 8;
+        ok(frames == Math.round(rate / (double) speed), "matched duration for " + label);
+        float previous = 0;
+        int crossings = 0;
+        double energy = 0;
+        while (result.hasRemaining()) {
+            float l = result.getFloat(), r = result.getFloat();
+            if (l != -r) throw new AssertionError("stereo phase for " + label);
+            if (l > 0 && previous <= 0) crossings++;
+            energy += l * l;
+            previous = l;
+        }
+        ok(Math.abs(crossings * (double) rate / frames - 440) < 2
+                && Math.abs(Math.sqrt(2 * energy / frames) * 131072 - 1) < .025,
+                "pitch and sub-16-bit detail for " + label);
+        Method mediaTime = method(host, "applySpeedup", long.class);
+        long playout = frames * 1_000_000L / rate;
+        ok(Math.abs((Long) mediaTime.invoke(sink, playout / 2) - 500_000L) < 50
+                && Math.abs((Long) mediaTime.invoke(sink, playout) - 1_000_000L) <= 1,
+                "played audio tracks source position for " + label);
+        configure(sink, encoding, rate);
+        ok((Long) mediaTime.invoke(sink, 400_000L) == 400_000L, "fresh clock after seek for " + label);
+
+        // ExoPlayer can signal end while AudioTrack still holds a partial write.
+        // The remainder must stay untouched until getOutput asks for the tail.
+        ByteBuffer chunk = ByteBuffer.allocateDirect(rate / 10 * 8).order(ByteOrder.nativeOrder());
+        while (chunk.hasRemaining()) chunk.putFloat(.25f).putFloat(-.125f);
+        chunk.flip();
+        queue.invoke(last, chunk);
+        ByteBuffer pending = (ByteBuffer) read.invoke(last);
+        int bytes = pending.remaining();
+        pending.position(8);
+        api.getMethod("queueEndOfStream").invoke(last);
+        ok(pending.position() == 8 && pending.remaining() == bytes - 8
+                && !(Boolean) api.getMethod("isEnded").invoke(last), "preserve a partial write for " + label);
+        pending.position(bytes);
+        tail = (ByteBuffer) read.invoke(last);
+        ok((bytes + tail.remaining()) / 8 == Math.round((rate / 10) / (double) speed)
+                && (Boolean) api.getMethod("isEnded").invoke(last), "finish the last window once for " + label);
+
+        // Unlike a normal return to 1x, a seek must discard the lookahead.
+        configure(sink, encoding, rate);
+        chunk.rewind();
+        chunk.limit(128 * 8);
+        queue.invoke(last, chunk);
+        ok(!((ByteBuffer) read.invoke(last)).hasRemaining(), "hold a short input for " + label);
+        configure(sink, encoding, rate);
+        method(bus.getClass(), "clear").invoke(bus);
+        chunk.rewind();
+        queue.invoke(last, chunk.asReadOnlyBuffer());
+        ok(chunk.equals(read.invoke(last)), "seek drops the pending samples for " + label);
+    }
+
     void audio() throws Exception {
         Class<?> processor = type(AUDIO + "AudioProcessor");
         Class<?> format = type(AUDIO + "AudioProcessor$AudioFormat");
@@ -462,7 +583,7 @@ public class Probe extends Instrumentation {
                 });
     }
 
-    void controller() throws Exception {
+    void controller(boolean lossless) throws Exception {
         String player = APP + "playback.player.";
         String model = APP + "playback.model.";
         Class<?> item = type(model + "PlayerMediaItem");
@@ -522,8 +643,10 @@ public class Probe extends Instrumentation {
                                         ? 5000
                                         : dummy(m.getReturnType()));
         Object renderers = Array.newInstance(type(EX + "Renderer"), 2);
-        Array.set(renderers, 0, renderer(0));
-        Array.set(renderers, 1, renderer(1));
+        Object a = lossless ? activeRenderer(0, 24, 48000) : renderer(0);
+        Object b = lossless ? activeRenderer(1, 24, 96000) : renderer(1);
+        Array.set(renderers, 0, a);
+        Array.set(renderers, 1, b);
         Class<?> host = type(player + "PlayerAudioFadeControl");
         Object ctrl =
                 host.getConstructor(
@@ -560,15 +683,23 @@ public class Probe extends Instrumentation {
                 !(Boolean) act.invoke(ctrl, out, in, 171_985_000L),
                 "controller waits for outgoing downbeat");
         status("READY");
-        readyPreview();
+        if (!lossless) readyPreview();
         ok((Boolean) act.invoke(ctrl, out, in, 172_010_000L), "host enters AutoMix");
         status("STARTING");
         ok(seekPosition == 225_000L, "buffered intro cue");
         host.getMethod("prepareForCrossFade", holder, holder).invoke(ctrl, out, in);
         Method fade = host.getMethod("doCrossFade", holder, holder, long.class);
+        Method find = method(type(EXT + "BlendProcessor"), "forRenderer", type(EX + "Renderer"));
         for (int elapsed = 0; elapsed <= 8000; elapsed += 20) {
             now = 172_000_000L + elapsed * 1000L;
+            if (lossless) put(a, "currentPosition", now);
             fade.invoke(ctrl, out, in, now);
+            if (lossless && (elapsed == 0 || elapsed == 4000 || elapsed == 8000)) {
+                gains[0] = (Float) get(a, "pendingVolume");
+                gains[1] = (Float) get(b, "pendingVolume");
+                speeds[0] = (Float) get(find.invoke(null, a), "speed");
+                speeds[1] = (Float) get(find.invoke(null, b), "speed");
+            }
             if (elapsed == 0) ok(Math.abs(speeds[1] - .9375f) < .001, "renderer time stretch");
             if (elapsed == 4000) {
                 ok((Integer) get(status("MIXING"), "percent") == 50, "live status follows media time");
@@ -576,6 +707,13 @@ public class Probe extends Instrumentation {
                         Math.abs(gains[0] - .7071) < .002 && Math.abs(gains[1] - .7071) < .002,
                         "controller equal power midpoint");
                 ok(get(ctrl, "fadePhase").toString().equals("FADE_IN"), "dominance handoff");
+                if (lossless) {
+                    openSettings();
+                    AccessibilityNodeInfo screen = getUiAutomation().getRootInActiveWindow();
+                    ok(screen != null && !screen.findAccessibilityNodeInfosByText("Tempo ramp (float PCM)").isEmpty(),
+                            "verbose float tempo in the live preview");
+                    click("Cancel");
+                }
             }
         }
         ok(
@@ -586,9 +724,80 @@ public class Probe extends Instrumentation {
         host.getMethod("reset").invoke(ctrl);
         ok(get(ctrl, "fadePhase").toString().equals("IDLE"), "reset");
         status("WAITING");
+    }
+
+    void restoreVerbose() throws Exception {
         if (!originalVerbose) toggleVerbose();
         ok(getTargetContext().getSharedPreferences("ca.saboor.automix", 0)
                 .getBoolean("verbose", false) == originalVerbose, "restore verbose mode");
+    }
+
+    // Let Apple's renderer configure the sink for a decoder reporting this bit depth.
+    // No media, decoder session or network access is required.
+    Object appleRenderer(int index, int bits, int rate) throws Exception {
+        Class<?> cls = type(APP + "playback.renderer.SVAudioRendererV2");
+        Constructor<?> ctor = cls.getConstructors()[0];
+        Class<?>[] types = ctor.getParameterTypes();
+        Object[] args = new Object[types.length];
+        for (int i = 0; i < types.length; i++) {
+            Class<?> t = types[i];
+            if (t == android.content.Context.class) args[i] = getTargetContext();
+            else if (t == int.class) args[i] = index;
+            else if (t == type(APP + "playback.renderer.SVAudioRendererObserver")) args[i] = t.newInstance();
+            else if (t == android.os.Handler.class) args[i] = new android.os.Handler(android.os.Looper.getMainLooper());
+            else if (t.isInterface()) args[i] = wrap(t.getName(), (p, m, a) -> dummy(m.getReturnType()));
+        }
+        Object renderer = ctor.newInstance(args);
+        put(renderer, "audioCodec", wrap(APP + "playback.renderer.SVAudioCodec",
+                (p, m, a) -> m.getName().equals("bitsPerChannel") ? bits : dummy(m.getReturnType())));
+        put(renderer, "decoderOutputNumOfChannels", 2);
+        put(renderer, "decoderOutputSampleRate", rate);
+        Class<?> format = type(EX + "Format");
+        Object info = format.getMethod("createSampleFormat", String.class, String.class, long.class)
+                .invoke(null, "test", "audio/alac", 0L);
+        method(cls, "initializeAudioSink", format).invoke(renderer, info);
+        return renderer;
+    }
+
+    Object activeRenderer(int index, int bits, int rate) throws Exception {
+        Object renderer = appleRenderer(index, bits, rate);
+        Object sink = get(renderer, "audioSink");
+        Class<?> params = type(EX + "PlaybackParameters");
+        method(sink.getClass(), "applyPlaybackParameters", params, long.class)
+                .invoke(sink, params.getField("DEFAULT").get(null), 0L);
+        // Consume the initial checkpoint just as getCurrentPositionUs would at playback.
+        method(sink.getClass(), "applySpeedup", long.class).invoke(sink, 0L);
+        return renderer;
+    }
+
+    void losslessPair(int bitsA, int bitsB) throws Exception {
+        String label = bitsA + " to " + bitsB + " bits";
+        Object a = activeRenderer(0, bitsA, 48000), b = activeRenderer(1, bitsB, 96000);
+        Class<?> renderer = type(EX + "Renderer");
+        Method find = method(type(EXT + "BlendProcessor"), "forRenderer", renderer);
+        Object busA = find.invoke(null, a), busB = find.invoke(null, b);
+        ok((Integer) get(busA, "encoding") == (bitsA == 16 ? 2 : FLOAT)
+                && (Integer) get(busB, "encoding") == (bitsB == 16 ? 2 : FLOAT),
+                "Apple renderer selects PCM for " + label);
+        Class<?> mixerType = type(EXT + "Mixer");
+        Constructor<?> ctor = mixerType.getDeclaredConstructor(plan.getClass(), cue.getClass(), renderer, renderer);
+        ctor.setAccessible(true);
+        Object mixer = ctor.newInstance(plan, cue, a, b);
+        Object clock = renderer.getMethod("getMediaClock").invoke(a);
+        long start = ((Long) get(plan, "startMs")) * 1000;
+        step(mixer, clock, start);
+        step(mixer, clock, start + 1000L * (Long) get(beatLoop, "captureAtMs"));
+        float lead = (Float) get(busA, "speed"), follow = (Float) get(busB, "speed");
+        ok(lead > 1 && follow < 1 && Math.abs(follow / lead - .9375) < .001
+                && get(get(busA, "shape"), "loop") == beatLoop, "matched beat loop for " + label);
+        Method speed = type(EX + "util.MediaClock").getMethod("getPlaybackParameters");
+        ok((Float) get(speed.invoke(a), "speed") == (bitsA == 16 ? lead : 1f)
+                && (Float) get(speed.invoke(b), "speed") == (bitsB == 16 ? follow : 1f),
+                "only one tempo processor per Apple renderer for " + label);
+        method(mixerType, "restore").invoke(mixer);
+        ok((Float) get(busA, "speed") == 1 && (Float) get(busB, "speed") == 1
+                && (Float) get(speed.invoke(a), "speed") == 1 && (Float) get(speed.invoke(b), "speed") == 1,
+                "restore both Apple renderers for " + label);
     }
 
     Object createRenderer() throws Exception {
@@ -701,9 +910,17 @@ public class Probe extends Instrumentation {
             loader = getTargetContext().getClassLoader();
             metadata();
             audio();
+            floatAudio(PCM24, 96000, .9375f);
+            floatAudio(PCM32, 192000, 1.033f);
+            floatAudio(FLOAT, 44100, .9375f);
             renderers();
+            losslessPair(24, 32);
+            losslessPair(16, 24);
+            losslessPair(24, 16);
             settings();
-            controller();
+            controller(false);
+            controller(true);
+            restoreVerbose();
             out.putString("stream", "\n" + checks + "FINISHED\n");
             finish(-1, out);
         } catch (Throwable t) {

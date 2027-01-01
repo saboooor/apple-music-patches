@@ -94,7 +94,9 @@
     <string name="voidhack_settings_automix_status_preparing">Preparing the mix…</string>
     <string name="voidhack_settings_automix_status_ready">Ready ✨</string>
     <string name="voidhack_settings_automix_status_buffer">Next song needs more buffering</string>
-    <string name="voidhack_settings_automix_status_output">Output cannot adjust tempo</string>
+    <string name="voidhack_settings_automix_status_output">This audio format cannot change tempo</string>
+    <string name="voidhack_settings_automix_status_clock">Player timing unavailable</string>
+    <string name="voidhack_settings_automix_status_speed">Playback speed already adjusted</string>
     <string name="voidhack_settings_automix_status_late">Mix point has passed</string>
     <string name="voidhack_settings_automix_status_seek">Could not reach the cue</string>
     <string name="voidhack_settings_automix_status_fallback">Transition unavailable</string>
@@ -104,6 +106,7 @@
     <string name="voidhack_settings_automix_status_finished">Mix complete</string>
     <string name="voidhack_settings_automix_status_stock">Using Apple Music’s transition</string>
     <string name="voidhack_settings_automix_status_ramp">Tempo ramp</string>
+    <string name="voidhack_settings_automix_status_ramp_float">Tempo ramp (float PCM)</string>
     <string name="voidhack_settings_automix_status_sweep">Filter sweep</string>
     <string name="voidhack_settings_automix_status_bass">Bass swap</string>
     <string name="voidhack_settings_automix_status_duck">Vocal ducking</string>

@@ -231,12 +231,89 @@ public class ControllerTest {
         assertFalse(AutoMix.hold(host, host.out, START + OFFSET));
     }
 
-    @Test public void floatOutputAvoidsAnUnsupportedTempoChange() {
-        BlendProcessor.forRenderer(host.a).encoding = StereoBlend.PCM_FLOAT;
+    @Test public void floatOutputUsesThePcmProcessorWithoutDoubleStretchingEitherDeck() {
+        for (int formatA : new int[]{StereoBlend.PCM_16, StereoBlend.PCM_FLOAT}) {
+            for (int formatB : new int[]{StereoBlend.PCM_16, StereoBlend.PCM_FLOAT}) {
+                Host pair = new Host();
+                BlendProcessor.Bus a = BlendProcessor.forRenderer(pair.a), b = BlendProcessor.forRenderer(pair.b);
+                a.encoding = formatA;
+                b.encoding = formatB;
+                pair.compose();
+                assertEquals(1, pair.start(1));
+                assertTrue(pair.tick(0));
+                assertEquals(.9375, b.speed, .001);
+                assertTrue(pair.tick(3_100_000));
+                assertTrue(MixStatus.current().details.ramp);
+                assertEquals(formatA == StereoBlend.PCM_FLOAT || formatB == StereoBlend.PCM_FLOAT,
+                        MixStatus.current().floatTempo);
+                assertEquals(.9375, b.speed / a.speed, .001);
+                assertEquals(formatA == StereoBlend.PCM_FLOAT ? 1 : a.speed, pair.a.parameters.speed, 0);
+                assertEquals(formatB == StereoBlend.PCM_FLOAT ? 1 : b.speed, pair.b.parameters.speed, 0);
+                assertNotNull(a.shape.loop);
+                assertNull(b.shape.loop);
+                assertTrue(pair.tick(8_000_000));
+                assertEquals(1, a.speed, 0);
+                assertEquals(1, b.speed, 0);
+                assertEquals(1, pair.a.parameters.speed, 0);
+                assertEquals(1, pair.b.parameters.speed, 0);
+                AutoMix.reset(pair);
+            }
+        }
+    }
+
+    @Test public void incomingFormatCanArriveAfterTheCue() {
+        BlendProcessor.Bus b = BlendProcessor.forRenderer(host.b);
+        host.compose();
+        assertEquals(1, host.start(1));
+        assertTrue(host.tick(0));
+        assertFalse(MixStatus.current().floatTempo);
+        assertEquals(.9375, b.speed, .001);
+        // When the float sink is initialized, it resets its native parameters to 1x.
+        b.encoding = StereoBlend.PCM_FLOAT;
+        host.b.parameters = new PlaybackParameters(1, 1, false);
+        assertTrue(host.tick(40_000));
+        assertTrue(MixStatus.current().floatTempo);
+        assertEquals(.9375, b.speed, .001);
+        assertTrue(host.tick(3_100_000));
+        assertEquals(1, host.b.parameters.speed, 0);
+        assertEquals(.9375, b.speed / host.a.parameters.speed, .001);
+        AutoMix.reset(host);
+        assertEquals(1, b.speed, 0);
+    }
+
+    @Test public void unsupportedLayoutAndExistingSpeedStillFallBackBeforeSeeking() {
+        BlendProcessor.Bus a = BlendProcessor.forRenderer(host.a);
+        a.encoding = -1;
         host.compose();
         assertEquals(-1, host.start(1));
         assertEquals(Stage.OUTPUT, MixStatus.current().stage());
         assertEquals(-1, host.in.sought);
+        a.encoding = StereoBlend.PCM_FLOAT;
+        host.a.parameters = new PlaybackParameters(1.25f, 1, false);
+        host.compose();
+        assertEquals(-1, host.start(1));
+        assertEquals(Stage.SPEED, MixStatus.current().stage());
+        assertEquals(-1, host.in.sought);
+        assertEquals(1.25f, host.a.parameters.speed, 0);
+        host.a.parameters = null;
+        host.compose();
+        assertEquals(-1, host.start(1));
+        assertEquals(Stage.CLOCK, MixStatus.current().stage());
+    }
+
+    @Test public void interruptingAFloatMixClearsBothSpeedsAndTheLoop() {
+        BlendProcessor.Bus a = BlendProcessor.forRenderer(host.a), b = BlendProcessor.forRenderer(host.b);
+        a.encoding = b.encoding = StereoBlend.PCM_FLOAT;
+        host.compose();
+        assertEquals(1, host.start(1));
+        host.tick(3_100_000);
+        assertNotNull(a.shape.loop);
+        assertNotEquals(1, a.speed, .001);
+        AutoMix.mode(host, 1);
+        assertEquals(1, a.speed, 0);
+        assertEquals(1, b.speed, 0);
+        assertSame(StereoBlend.Shape.FLAT, a.shape);
+        assertSame(StereoBlend.Shape.FLAT, b.shape);
     }
 
     @Test public void switchingToManualRestoresSpeedAndDsp() {

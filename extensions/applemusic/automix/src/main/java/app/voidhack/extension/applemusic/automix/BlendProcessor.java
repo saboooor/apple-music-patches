@@ -15,13 +15,20 @@ public final class BlendProcessor extends BaseAudioProcessor {
 
     static final class Bus {
         volatile StereoBlend.Shape shape = StereoBlend.Shape.FLAT;
-        volatile int encoding;
+        final TempoClock clock = new TempoClock();
+        volatile int encoding; // Zero until configured, negative for an unsupported layout.
+        volatile float speed = 1;
 
-        void clear() { shape = StereoBlend.Shape.FLAT; }
+        void clear() {
+            speed = 1;
+            shape = StereoBlend.Shape.FLAT;
+        }
     }
 
     private final Bus bus;
     private StereoBlend dsp;
+    private FloatTempo tempo;
+    private boolean stereo;
     private boolean active;
 
     private BlendProcessor(Bus bus) { this.bus = bus; }
@@ -35,6 +42,27 @@ public final class BlendProcessor extends BaseAudioProcessor {
         AudioProcessor[] result = Arrays.copyOf(original, original.length + 1, AudioProcessor[].class);
         result[original.length] = new BlendProcessor(bus);
         return result;
+    }
+
+    // This player normally skips all processors for decoded float input. Only our
+    // pass-through-capable processor accepts it without converting it to 16-bit.
+    public static AudioProcessor[] directFloat(AudioProcessor[] chain, int encoding, int channels) {
+        if (encoding == StereoBlend.PCM_FLOAT && channels == 2) {
+            for (AudioProcessor processor : chain) {
+                if (processor instanceof BlendProcessor) return new AudioProcessor[] {processor};
+            }
+        }
+        return null;
+    }
+
+    public static synchronized void checkpoint(Object sink, long positionUs) {
+        Bus bus = BUSES.get(sink);
+        if (bus != null) bus.clock.checkpoint(positionUs);
+    }
+
+    public static synchronized long mediaTime(Object sink, long playoutUs) {
+        Bus bus = BUSES.get(sink);
+        return bus == null ? playoutUs : bus.clock.mediaTime(playoutUs);
     }
 
     static synchronized Bus forRenderer(Renderer renderer) {
@@ -53,9 +81,9 @@ public final class BlendProcessor extends BaseAudioProcessor {
     }
 
     @Override public AudioFormat onConfigure(AudioFormat format) {
-        boolean supported = (format.encoding == StereoBlend.PCM_16 || format.encoding == StereoBlend.PCM_FLOAT)
-                && format.channelCount == 2 && format.sampleRate >= 8000;
-        return supported ? format : AudioFormat.NOT_SET;
+        // DefaultAudioSink takes its output format from the last processor, including
+        // for unsupported channel layouts. Preserve those bytes and the format.
+        return format;
     }
 
     @Override public void onFlush() {
@@ -66,15 +94,20 @@ public final class BlendProcessor extends BaseAudioProcessor {
             active = false;
             dsp = null;
         }
-        if (inputAudioFormat != null && inputAudioFormat != AudioFormat.NOT_SET) {
-            bus.encoding = inputAudioFormat.encoding;
-        }
+        tempo = null;
+        stereo = inputAudioFormat != null && inputAudioFormat.channelCount == 2
+                && inputAudioFormat.sampleRate >= 8000 && inputAudioFormat.sampleRate <= 192000
+                && (inputAudioFormat.encoding == StereoBlend.PCM_16 || inputAudioFormat.encoding == StereoBlend.PCM_FLOAT);
+        bus.encoding = stereo ? inputAudioFormat.encoding : -1;
     }
 
     @Override public void onReset() {
         // The same sink owns both chains. A format switch must not inherit the previous cue.
         bus.clear();
         bus.encoding = 0;
+        bus.clock.checkpoint(0);
+        tempo = null;
+        stereo = false;
         dsp = null;
         active = false;
     }
@@ -82,8 +115,53 @@ public final class BlendProcessor extends BaseAudioProcessor {
     @Override public void queueInput(ByteBuffer input) {
         int bytes = input.remaining();
         if (bytes == 0) return;
-        ByteBuffer output = replaceOutputBuffer(bytes);
+        if (!stereo) {
+            replaceOutputBuffer(bytes).put(input).flip();
+            return;
+        }
         StereoBlend.Shape shape = bus.shape;
+        ByteBuffer tail = null;
+        if (inputAudioFormat.encoding == StereoBlend.PCM_FLOAT) {
+            int rate = inputAudioFormat.sampleRate;
+            float speed = bus.speed;
+            if (shape != StereoBlend.Shape.FLAT && speed != 1 && (bytes & 7) == 0) {
+                if (tempo == null) tempo = new FloatTempo(rate, bus.clock);
+                input = tempo.process(input, speed);
+                if (!input.hasRemaining()) return;
+            } else {
+                if (tempo != null) {
+                    tail = tempo.finish();
+                    tempo = null;
+                }
+                bus.clock.advance(bytes / 8, bytes / 8, rate);
+            }
+        }
+        writeOutput(tail, input, shape);
+    }
+
+    @Override public boolean isEnded() {
+        return tempo == null && super.isEnded();
+    }
+
+    @Override public ByteBuffer getOutput() {
+        // The sink can signal end before AudioTrack finishes a partial write of our
+        // previous buffer. Only reuse that buffer when the sink asks for the next one.
+        if (tempo != null && super.isEnded()) {
+            ByteBuffer tail = tempo.finish();
+            tempo = null;
+            if (tail.hasRemaining()) writeOutput(null, tail, bus.shape);
+        }
+        return super.getOutput();
+    }
+
+    private void writeOutput(ByteBuffer tail, ByteBuffer input, StereoBlend.Shape shape) {
+        ByteBuffer output = replaceOutputBuffer(input.remaining() + (tail == null ? 0 : tail.remaining()));
+        if (tail != null) render(tail, output, shape);
+        render(input, output, shape);
+        output.flip();
+    }
+
+    private void render(ByteBuffer input, ByteBuffer output, StereoBlend.Shape shape) {
         if (shape == StereoBlend.Shape.FLAT) {
             if (active) dsp.reset();
             active = false;
@@ -93,6 +171,5 @@ public final class BlendProcessor extends BaseAudioProcessor {
             active = true;
             dsp.process(input, output, inputAudioFormat.encoding, shape);
         }
-        output.flip();
     }
 }

@@ -145,6 +145,82 @@ private fun BytecodePatchContext.installProcessors() {
     }
 }
 
+// Native high-resolution integer input already has a float conversion chain.
+// Direct stereo float input normally bypasses both chains. Insert just the
+// AutoMix processor there, keeping the host speed processor off for both routes.
+private fun BytecodePatchContext.installFloatInput() {
+    val configure = Fingerprint(
+        definingClass = SINK, name = "configure", returnType = "V",
+        parameters = listOf("I", "I", "I", "I", "[I", "I", "I"),
+    ).method
+    val code = configure.instructions
+    val registerCount = checkNotNull(configure.implementation).registerCount
+    fun parameter(index: Int) = code.filter { it.opcode == Opcode.MOVE_FROM16 }
+        .map { it as TwoRegisterInstruction }.single { it.registerB == registerCount - 8 + index }.registerA
+    val encoding = parameter(1)
+    val channels = parameter(2)
+    val select = code.indices.single { index ->
+        val ref = (code[index] as? ReferenceInstruction)?.reference as? FieldReference
+        ref?.definingClass == SINK && ref.name == "toIntPcmAvailableAudioProcessors" &&
+            code[index].opcode == Opcode.IGET_OBJECT
+    }
+    val read = (code[select - 2] as ReferenceInstruction).reference as FieldReference
+    check(read.name == "toFloatPcmAvailableAudioProcessors" && code[select - 3].opcode == Opcode.IF_EQZ)
+    val array = (code[select] as TwoRegisterInstruction).registerA
+    val floatPath = (code[select - 3] as OneRegisterInstruction).registerA
+    check(code[select + 1].opcode == Opcode.IF_EQZ && code[select + 2].opcode == Opcode.IGET_OBJECT)
+    val processing = (code[select + 1] as OneRegisterInstruction).registerA
+    val scratch = (code[select + 2] as TwoRegisterInstruction).registerA
+    val registers = setOf(encoding, channels, array, floatPath, processing, scratch)
+    check(registers.size == 6 && registers.all { it < 16 }) { "Unexpected float PCM selection" }
+    configure.addInstructions(select + 1, """
+        invoke-static {v$array, v$encoding, v$channels}, $DSP->directFloat(${PROCESSORS}II)$PROCESSORS
+        move-result-object v$scratch
+        if-eqz v$scratch, :normal
+        move-object v$array, v$scratch
+        const/4 v$floatPath, 0x1
+        const/4 v$processing, 0x1
+        :normal
+        nop
+    """)
+}
+
+private fun BytecodePatchContext.installFloatClock() {
+    // The origin is the sink's exact playout timestamp, including queued gapless changes.
+    val apply = Fingerprint(
+        definingClass = SINK, name = "applyPlaybackParameters", returnType = "V",
+        parameters = listOf("Lcom/google/android/exoplayer2/PlaybackParameters;", "J"),
+    ).method
+    val checkpoint = apply.instructions.withIndex().single { (_, instruction) ->
+        val ref = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass == "Lcom/google/android/exoplayer2/audio/DefaultAudioSink\$Configuration;" &&
+            ref.name == "framesToDurationUs" && ref.returnType == "J"
+    }
+    val timestamp = apply.instructions[checkpoint.index + 1]
+    check(timestamp.opcode == Opcode.MOVE_RESULT_WIDE && checkNotNull(apply.implementation).registerCount <= 16)
+    val time = (timestamp as OneRegisterInstruction).registerA
+    apply.addInstructions(checkpoint.index + 2,
+        "invoke-static {p0, v$time, v${time + 1}}, $DSP->checkpoint(Ljava/lang/Object;J)V")
+
+    // Let the host advance its checkpoint queue using the original playout position.
+    // Only correct its 1x branch. The integer chain handles its own tempo changes.
+    val speed = Fingerprint(
+        definingClass = SINK, name = "applySpeedup", parameters = listOf("J"), returnType = "J",
+    ).method
+    val code = speed.instructions
+    val identity = code.indices.single { index ->
+        val ref = (code[index] as? ReferenceInstruction)?.reference as? FieldReference
+        ref?.definingClass == SINK && ref.name == "playbackParametersOffsetUs" &&
+            code[index].opcode == Opcode.IGET_WIDE && code[index + 1].opcode == Opcode.ADD_LONG_2ADDR
+    }
+    val playout = checkNotNull(speed.implementation).registerCount - 2
+    check((code[identity + 1] as TwoRegisterInstruction).registerA == playout && playout < 255)
+    speed.addInstructions(identity, """
+        invoke-static/range {p0 .. p2}, $DSP->mediaTime(Ljava/lang/Object;J)J
+        move-result-wide p1
+    """)
+}
+
 private fun BytecodePatchContext.installSettings() {
     Fingerprint(definingClass = "Lcom/apple/android/music/AppleMusicApplication;", name = "onCreate",
         returnType = "V", parameters = emptyList()).method.addInstructions(0,
@@ -170,7 +246,7 @@ private fun BytecodePatchContext.installSettings() {
 @Suppress("unused")
 val autoMixPatch = appleMusicBytecodePatch(
     name = "AutoMix",
-    description = "Adds beat matching, beat loops, adaptive cues, bass swaps and vocal ducking to Automatic crossfade. Verbose mode shows live transition status.",
+    description = "Adds beat matching, beat loops and adaptive transitions to Automatic crossfade, including stereo Lossless and Hi-Res Lossless. Verbose mode shows live status.",
     default = true,
 ) {
     category("Audio & Playback")
@@ -182,6 +258,8 @@ val autoMixPatch = appleMusicBytecodePatch(
         enableSettingsEntry("autoMix")
         installPlayback()
         installProcessors()
+        installFloatInput()
+        installFloatClock()
         installSettings()
     }
 }

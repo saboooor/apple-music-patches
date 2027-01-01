@@ -45,6 +45,8 @@ Add the source to Morphe Manager with the button below, or enter `https://github
 
 AutoMix matches beats, swaps the bass between songs and eases the next track back to its usual tempo. A close match gets up to 16 beats. A clash in key or overlapping vocals can shorten the blend to eight. If timing is unreliable, the player uses its usual transition. Manual and Off keep their original behaviour.
 
+**Lossless and Hi-Res Lossless** work automatically in stereo. Leave your audio quality setting as it is. When Apple Music uses floating-point audio, AutoMix adjusts tempo at the original sample rate without reducing it to 16-bit. Verbose mode shows **Tempo ramp (float PCM)** during these adjustments. The mix changes audio samples, so USB Direct and bit-perfect modes can disable crossfading.
+
 **Beat looping** starts on. When both songs have a clear pulse and the vocals are unlikely to clash, AutoMix repeats one or two beats of the outgoing song twice as the bass switches. The song keeps playing underneath, so the loop adds no time. Turn it off to keep beat matching without repeats.
 
 **Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.

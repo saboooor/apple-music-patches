@@ -14,12 +14,15 @@ final class Mixer {
     private static final long LEVEL_INTERVAL_US = 20_000;
     private static final long TEMPO_INTERVAL_US = 200_000;
 
-    static boolean canStretch(Renderer output) {
+    static MixStatus.Stage tempoBlocker(Renderer output) {
         MediaClock clock = output.getMediaClock();
-        PlaybackParameters parameters = clock == null ? null : clock.getPlaybackParameters();
-        BlendProcessor.Bus bus = BlendProcessor.forRenderer(output);
-        return parameters != null && parameters.speed == 1 &&
-                (bus == null || bus.encoding != StereoBlend.PCM_FLOAT);
+        return tempoBlocker(clock == null ? null : clock.getPlaybackParameters(), BlendProcessor.forRenderer(output));
+    }
+
+    private static MixStatus.Stage tempoBlocker(PlaybackParameters parameters, BlendProcessor.Bus bus) {
+        if (parameters == null) return MixStatus.Stage.CLOCK;
+        if (parameters.speed != 1) return MixStatus.Stage.SPEED;
+        return bus != null && bus.encoding < 0 ? MixStatus.Stage.OUTPUT : null;
     }
 
     private static final class Deck {
@@ -42,13 +45,20 @@ final class Mixer {
         }
 
         boolean canStretch() {
-            // In this player high-resolution float output bypasses the time stretcher.
-            return initial != null && initial.speed == 1 && (bus == null || bus.encoding != StereoBlend.PCM_FLOAT);
+            return tempoBlocker(initial, bus) == null;
+        }
+
+        boolean floating() {
+            return bus != null && bus.encoding == StereoBlend.PCM_FLOAT;
         }
 
         void tempo(double speed) {
             if (initial == null) return;
             float requested = (float) Math.max(0.92, Math.min(1.08, speed));
+            // Remember the target even if the incoming codec has not published its format yet.
+            // Float output ignores the host speed API and instead stretches before the loop.
+            if (bus != null) bus.speed = requested;
+            if (floating()) return;
             // The host can copy the previous clock's speed at the dominance switch.
             if (Math.abs(requested - lastSpeed) < 0.001 && (requested != initial.speed || requested == lastSpeed)
                     && Math.abs(clock.getPlaybackParameters().speed - requested) < 0.001) return;
@@ -104,6 +114,8 @@ final class Mixer {
         if (!done && elapsed - lastLevel < LEVEL_INTERVAL_US) return phase;
         lastLevel = elapsed;
         if (status != null) {
+            // The incoming format may become known after the first tick.
+            status.floatTempo = lead.floating() || follow.floating();
             status.percent = done ? 100 : (int) (elapsed * 100 / duration);
             status.show(done ? MixStatus.Stage.FINISHED : MixStatus.Stage.MIXING);
         }

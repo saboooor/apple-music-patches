@@ -199,7 +199,8 @@ public final class AutoMix {
             if (late < 0 && (s.stockCueChecked || stockStart <= 0 || now < stockStart - 100_000)) return WAIT;
             Renderer lead = ((Renderer[]) s.host.renderers.get(control))[out.getRendererIdx()];
             long buffered = in.getBufferedPositionUs() / 1000;
-            boolean stretch = Mixer.canStretch(lead);
+            Stage blocker = Mixer.tempoBlocker(lead);
+            boolean stretch = blocker == null;
             Planner.Cue cue = s.plan.buffered(buffered, stretch);
             if (late < 0 && cue != null) {
                 if (!s.stockCueChecked && cue != s.plan.cues.get(0)) {
@@ -210,7 +211,7 @@ public final class AutoMix {
             }
             if (late >= 100_000 || cue == null) {
                 Stage reason = late >= 100_000 ? Stage.LATE
-                        : !stretch && s.plan.buffered(buffered) != null ? Stage.OUTPUT : Stage.BUFFER;
+                        : blocker != null && s.plan.buffered(buffered) != null ? blocker : Stage.BUFFER;
                 fallback(control, reason);
                 return STOCK;
             }

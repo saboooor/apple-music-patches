@@ -7,6 +7,8 @@ public abstract class BaseAudioProcessor implements AudioProcessor {
     protected AudioFormat inputAudioFormat;
     public abstract AudioFormat onConfigure(AudioFormat format);
     public final ByteBuffer replaceOutputBuffer(int bytes) { throw new UnsupportedOperationException(); }
+    public ByteBuffer getOutput() { throw new UnsupportedOperationException(); }
+    public boolean isEnded() { throw new UnsupportedOperationException(); }
     protected void onFlush() {}
     protected void onReset() {}
 }

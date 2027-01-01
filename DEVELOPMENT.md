@@ -88,6 +88,19 @@ The patch validates references against the actual target app before installing t
 The [shared Java module](automix-core/) provides timing rules, beat loops, mix curves and the stereo centre filter for this patch and vc-addon-discs.
 Keep its MIT notice when updating it. Both hosts apply loops to outgoing samples after time stretching.
 
+For 16-bit PCM, the renderer clock still controls the player’s speed processor. For stereo 24-bit
+and 32-bit integer PCM, Apple’s renderer selects its float converter and disables native speed
+changes. Already decoded stereo float PCM normally bypasses both chains. The patch inserts just
+the blend processor for that case. Each renderer selects its own path, so a mixed-format pair
+only stretches each stream once.
+
+`FloatTempo` uses waveform-similarity overlap-add on stereo float samples at the decoder rate.
+The two channels share a splice. `TempoClock` records how many source frames each output window
+represents and maps the frames played by AudioTrack back to media time. A seek discards queued
+samples. A gapless checkpoint keeps the old mapping until its last frame plays. The sink may
+signal end while it still holds a partially written output buffer, so finish the last window
+when the sink requests the next buffer.
+
 Verbose mode reads a separate `MixStatus` for each track pair. Only publish readiness once the
 host has confirmed the pair. Update the report when buffering changes the cue or playback falls
 back to the host. Keep text formatting and view operations on the main thread. The status view
