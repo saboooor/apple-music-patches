@@ -74,7 +74,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START -->
-> **[v1.17.0-dev.1](https://github.com/saboooor/apple-music-patches/releases/tag/v1.17.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;47 patches total
+> **[v1.17.0](https://github.com/saboooor/apple-music-patches/releases/tag/v1.17.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;47 patches total
 <details>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;45 patches</summary>
 <br>
