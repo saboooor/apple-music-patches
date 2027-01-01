@@ -1,10 +1,12 @@
 # Android smoke test
 
-The test uses synthetic inputs. This optional test is separate from the patch. It uses an isolated Android emulator with a fresh copy of the patched client and default AutoMix settings. Use English as the emulator display language. Use a disposable test signing key for the client and the instrumentation APK. No music account or songs are needed.
+Use an isolated emulator with the patched Apple Music client, English display language and default AutoMix preferences. The test uses synthetic PCM and two analysis objects at 120 and 128 BPM. It needs no songs or music account. It runs separately from the patch.
 
-The test constructs two Apple Music analysis objects with synthetic beats at 120 and 128 BPM. It uses the real settings action, ExoPlayer PCM chains, feature preparation and fade controller. The queue, timing and renderer output are controlled fixtures. The harness supplies the pair, simulates a completed analysis job, steps the clock every 20 ms, and checks the gains, phase, tempo and reset. It opens the AutoMix dialog from the shared patch settings and directly exercises the native Audio action, which can be hidden while signed out. It checks the Japanese resources, applied patch list and license asset. It tests two repeats and the return to live audio in both 16-bit and floating-point stereo. It checks saving and cancelling the loop preference, restores the original switches and writes a screenshot of the dialog to the app’s external cache.
+- **Audio** checks two repeats and a return to live audio in the app’s 16-bit and floating-point stereo chains. Two ExoPlayer codec renderers then exercise their own default sinks. The test checks the tempo, outgoing loop, frame counts, disabled switch and return to normal speed. An offset on a test media period supplies the clock position.
+- **Settings** opens the AutoMix dialog from the shared patch settings and exercises the native Audio action directly, since it can be hidden while signed out. It checks Japanese resources, the patch list, license assets, saving and cancelling changes. It restores preferences and writes a screenshot to the app’s external cache.
+- **Playback** exercises the host’s feature preparation and fade controller with a controlled queue, clocks and renderer outputs. It simulates the completed analysis job, advances by 20 ms per step and checks gains, phase, tempo and reset.
 
-Build the unsigned test APK with JDK 21, Android platform 35, build tools 36.0.0 and the zip command. The example assumes the test client is already installed. Replace the emulator serial and keystore path with your test values. Both APKs must be signed by the same key.
+Build the unsigned test APK with JDK 21, Android platform 35, build tools 36.0.0 and the zip command. The example assumes the test client is already installed. Replace the emulator serial and keystore path with your test values. Sign the client and test APK with the same disposable test key.
 
 ```sh
 cd integration/automix
@@ -15,4 +17,4 @@ adb -s emulator-5554 install -r build/probe.apk
 adb -s emulator-5554 shell am instrument -w ca.saboor.test.automix/.Probe
 ```
 
-A successful run prints 48 `PASS` lines and `FINISHED`. The test does not exercise catalog requests, license acquisition, real streaming, hardware output latency or listening quality. For the standard build and local unit tests, see the [project instructions](../../README.md#development).
+A successful run prints 68 `PASS` lines and `FINISHED`. The test does not exercise catalog requests, license acquisition, real streaming, hardware output latency or listening quality. For the standard build and local unit tests, see the [project instructions](../../README.md#development).

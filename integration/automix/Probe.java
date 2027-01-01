@@ -12,8 +12,7 @@ import java.nio.*;
 import java.util.*;
 
 /**
- * Isolated emulator fixture. Use the installed player classes with synthetic data and test
- * renderers.
+ * Isolated emulator fixture with synthetic data, real codec renderers and a controlled queue.
  */
 public class Probe extends Instrumentation {
     static final String APP = "com.apple.android.music.";
@@ -78,15 +77,15 @@ public class Probe extends Instrumentation {
         return t;
     }
 
-    Object beatLoop;
+    Object plan, cue, beatLoop;
 
     void metadata() throws Exception {
         Class<?> track = type(EXT + "Track");
-        Object p =
+        plan =
                 method(type(EXT + "Planner"), "choose", track, track, boolean.class)
                         .invoke(null, track(120, true), track(128, false), false);
-        ok(p != null && ((Long) get(p, "durationMs")) == 8000L, "8 second transition");
-        Object cue = method(p.getClass(), "buffered", long.class).invoke(p, 12000L);
+        ok(plan != null && ((Long) get(plan, "durationMs")) == 8000L, "8 second transition");
+        cue = method(plan.getClass(), "buffered", long.class).invoke(plan, 12000L);
         ok(Math.abs((Double) get(cue, "speed") - .9375) < .001, "120 to 128 BPM");
         beatLoop = get(cue, "loop");
         ok(beatLoop != null && (Integer) get(beatLoop, "beats") == 2, "two-beat loop on a clean match");
@@ -328,6 +327,10 @@ public class Probe extends Instrumentation {
     long seekPosition = -1;
 
     Object period(int index) throws Exception {
+        return period(index, index == 0 ? 0L : 180_000_000L);
+    }
+
+    Object period(int index, long offsetUs) throws Exception {
         Object sample =
                 wrap(
                         EX + "source.MediaPeriod",
@@ -372,7 +375,7 @@ public class Probe extends Instrumentation {
         Class<?> cls = type(EX + "MediaPeriodHolder");
         Object o =
                 cls.getConstructors()[0].newInstance(
-                        caps, (index == 0 ? 0L : 180_000_000L), null, null, source, info, result);
+                        caps, offsetUs, null, null, source, info, result);
         put(o, "prepared", true);
         put(o, "hasEnabledTracks", true);
         cls.getMethod("setRendererIdx", int.class).invoke(o, index);
@@ -533,12 +536,117 @@ public class Probe extends Instrumentation {
         ok(get(ctrl, "fadePhase").toString().equals("IDLE"), "reset");
     }
 
+    Object createRenderer() throws Exception {
+        Class<?> selector = type(EX + "mediacodec.MediaCodecSelector");
+        return type(AUDIO + "MediaCodecAudioRenderer")
+                .getConstructor(android.content.Context.class, selector)
+                .newInstance(getTargetContext(), selector.getField("DEFAULT").get(null));
+    }
+
+    Object prepareProcessor(Object renderer) throws Exception {
+        Object sink = get(renderer, "audioSink");
+        Object[] chain = (Object[]) get(sink, "toIntPcmAvailableAudioProcessors");
+        Object processor = chain[chain.length - 1];
+        Class<?> format = type(AUDIO + "AudioProcessor$AudioFormat");
+        Object pcm = format.getConstructor(int.class, int.class, int.class).newInstance(48000, 2, 2);
+        Class<?> api = type(AUDIO + "AudioProcessor");
+        api.getMethod("configure", format).invoke(processor, pcm);
+        api.getMethod("flush").invoke(processor);
+        return processor;
+    }
+
+    // Only the captured phrase is loud. The two repeats must stay loud while the live
+    // input is quiet. Disregard the brief crossfade when measuring the return to live PCM.
+    void checkPhrase(Object processor, int frames, int pass) throws Exception {
+        Class<?> api = type(AUDIO + "AudioProcessor");
+        ByteBuffer pcm = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < frames; i++) {
+            short s = (short) (Math.sin(.24 * i) * (pass == 0 ? 18000 : 1000));
+            pcm.putShort(s).putShort((short) -s);
+        }
+        pcm.flip();
+        api.getMethod("queueInput", ByteBuffer.class).invoke(processor, pcm);
+        ByteBuffer result = (ByteBuffer) api.getMethod("getOutput").invoke(processor);
+        ok(result.remaining() == frames * 4, "renderer preserves stereo frame count, pass " + pass);
+        result.order(ByteOrder.nativeOrder());
+        result.position(480 * 4);
+        int peak = 0;
+        while (result.hasRemaining()) peak = Math.max(peak, Math.abs((int) result.getShort()));
+        ok(pass == 3 ? peak < 1800 : peak > 8000, "renderer output level, pass " + pass);
+    }
+
+    // Move the test period so the idle renderer clock reaches the requested point.
+    Object step(Object mixer, Object clock, long timeUs) throws Exception {
+        long position = (Long) type(EX + "util.MediaClock").getMethod("getPositionUs").invoke(clock);
+        Object holder = period(0, position - timeUs);
+        return method(mixer.getClass(), "update", holder.getClass(), long.class)
+                .invoke(mixer, holder, timeUs);
+    }
+
+    // Use two actual codec renderers with their own default sinks, without opening a track.
+    void renderers() throws Exception {
+        Class<?> renderer = type(EX + "Renderer");
+        Object a = createRenderer(), b = createRenderer();
+        Object ac = prepareProcessor(a), bc = prepareProcessor(b);
+        Method find = method(type(EXT + "BlendProcessor"), "forRenderer", renderer);
+        Object busA = find.invoke(null, a), busB = find.invoke(null, b);
+        ok(busA != null && busA == get(ac, "bus"), "renderer resolves outgoing processor");
+        ok(busB != null && busB == get(bc, "bus") && busB != busA,
+                "renderer resolves separate incoming processor");
+        Object clock = renderer.getMethod("getMediaClock").invoke(a);
+        Class<?> clockType = type(EX + "util.MediaClock");
+        Method parameters = clockType.getMethod("getPlaybackParameters");
+        ok((Float) get(parameters.invoke(clock), "speed") == 1f, "renderer starts at normal speed");
+
+        Class<?> mixerType = type(EXT + "Mixer");
+        Constructor<?> constructor =
+                mixerType.getDeclaredConstructor(plan.getClass(), cue.getClass(), renderer, renderer);
+        constructor.setAccessible(true);
+        Object mixer = constructor.newInstance(plan, cue, a, b);
+        long start = ((Long) get(plan, "startMs")) * 1000L;
+        long capture = (Long) get(beatLoop, "captureAtMs");
+        long duration = (Long) get(plan, "durationMs");
+        double phraseMs = (Double) get(beatLoop, "phraseMs");
+        int frames = (int) Math.round(phraseMs * 48);
+        step(mixer, clock, start);
+        step(mixer, clock, start + 1000L * (capture - 20));
+        ok(get(get(busA, "shape"), "loop") == null, "no early loop on decoder");
+        double speed = (Float) get(parameters.invoke(clock), "speed");
+        ok(Math.abs(speed - Math.sqrt(1 / .9375)) < .002, "renderer accepts matched tempo");
+        for (int pass = 0; pass <= 3; pass++) {
+            long elapsed = capture + Math.round(pass * phraseMs);
+            step(mixer, clock, start + 1000L * elapsed);
+            Object out = get(busA, "shape"), in = get(busB, "shape");
+            ok(get(out, "loop") == beatLoop && get(in, "loop") == null,
+                    "outgoing-only loop at " + elapsed + " ms");
+            checkPhrase(ac, pass == 3 ? 960 : frames, pass);
+        }
+        Object phase = step(mixer, clock, start + 1000L * duration);
+        ok(phase.toString().equals("COMPLETED") && get(get(busA, "shape"), "loop") == null,
+                "renderer clears the loop");
+        ok((Float) get(parameters.invoke(clock), "speed") == 1f, "renderer restores normal speed");
+
+        Field enabled = type(EXT + "Settings").getDeclaredField("beatLoops");
+        enabled.setAccessible(true);
+        boolean saved = enabled.getBoolean(null);
+        try {
+            enabled.setBoolean(null, false);
+            Object off = constructor.newInstance(plan, cue, a, b);
+            step(off, clock, start + 1000L * capture);
+            ok(get(get(busA, "shape"), "loop") == null, "disabled switch suppresses loop");
+            method(mixerType, "restore").invoke(off);
+        } finally {
+            enabled.setBoolean(null, saved);
+        }
+    }
+
     public void onStart() {
         Bundle out = new Bundle();
         try {
             loader = getTargetContext().getClassLoader();
             metadata();
             audio();
+            renderers();
             settings();
             controller();
             out.putString("stream", "\n" + checks + "FINISHED\n");
