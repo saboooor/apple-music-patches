@@ -124,7 +124,7 @@ public final class LibraryMetadata {
                                          String action, int rawTracks, int libraryTracks, List<String> events,
                                          String diagnostic, Throwable error) {
         StringBuilder out = new StringBuilder();
-        out.append("Nich87 Patches - Metadata Repair Diagnostic Log\n");
+        out.append("Saboor Patches - Metadata Repair Diagnostic Log\n");
         out.append("timestamp=").append(safeField(timestampUtc)).append('\n');
         out.append("app=").append(safeField(appInfo)).append('\n');
         out.append("android=").append(safeField(androidInfo)).append('\n');

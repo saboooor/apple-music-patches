@@ -1,4 +1,4 @@
-// Root build configuration for nich87-patches
+// Root build configuration for apple-music-patches
 
 // Extension bundles are consumed as independent dex inputs by Morphe. The
 // Android plugin adds Kotlin's runtime to every extension project even though

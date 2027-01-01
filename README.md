@@ -1,6 +1,6 @@
 <div align="center">
 
-# Nich87 Patches
+# Saboor Patches
 
 
 <details>
@@ -12,34 +12,54 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/Nich87/nich87-patches/releases/latest"><img src="https://img.shields.io/github/v/release/Nich87/nich87-patches?style=flat-square&color=blue" alt="GitHub Release"></a>
-  <a href="https://github.com/Nich87/nich87-patches/releases"><img src="https://img.shields.io/github/v/release/Nich87/nich87-patches?include_prereleases&sort=semver&style=flat-square&label=pre-release&color=orange" alt="GitHub Pre-release"></a>
-  <a href="https://github.com/Nich87/nich87-patches/actions"><img src="https://img.shields.io/github/actions/workflow/status/Nich87/nich87-patches/release.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Nich87/nich87-patches?style=flat-square" alt="License"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/releases/latest"><img src="https://img.shields.io/github/v/release/saboooor/apple-music-patches?style=flat-square&color=blue" alt="GitHub Release"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/releases"><img src="https://img.shields.io/github/v/release/saboooor/apple-music-patches?include_prereleases&sort=semver&style=flat-square&label=pre-release&color=orange" alt="GitHub Pre-release"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/actions"><img src="https://img.shields.io/github/actions/workflow/status/saboooor/apple-music-patches/release.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/saboooor/apple-music-patches?style=flat-square" alt="License"></a>
   <a href="https://morphe.software"><img src="https://img.shields.io/badge/Morphe-compatible-00D26A?style=flat-square" alt="Morphe Compatibility"></a>
   <a href="https://play.google.com/store/apps/details?id=com.apple.android.music"><img src="https://img.shields.io/badge/Apple%20Music-v7.0.0--7.1.0-FA243C?logo=apple-music&logoColor=white&style=flat-square" alt="Apple Music 7.0.0-7.1.0"></a>
   <a href="https://play.google.com/store/apps/details?id=com.twitter.android"><img src="https://img.shields.io/badge/X-v12.19.1-000000?logo=x&logoColor=white&style=flat-square" alt="X (Twitter) 12.19.1-release.0"></a>
 </p>
 
 <p align="center">
-  <strong>Custom patches by Nich87 for use with <a href="https://morphe.software">Morphe</a>.</strong><br>
-  This is an independent project based on the <a href="https://github.com/MorpheApp/morphe-patches-template">Morphe patches template</a>.<br>
-  Customize playback quality, lyrics, Now Playing and your library in Apple Music for Android, or share what you're listening to with Discord Rich Presence. Translate messages in Discord or mute individual speakers on your device during live Twitter/X Spaces and replays.
+  <strong>Beat-matched transitions for Apple Music on Android</strong><br>
+  This fork adds AutoMix to <a href="https://github.com/Nich87/nich87-patches">Nich87’s patch collection</a> for use with <a href="https://morphe.software">Morphe</a>.<br>
+  It also includes the upstream playback, lyrics, library, Discord and Twitter/X patches.
 </p>
 
 </div>
 
 ## Using the patches
 
-Add the source to Morphe Manager with the button below, or enter `https://github.com/Nich87/nich87-patches` manually.
+Add the source to Morphe Manager with the button below, or enter `https://github.com/saboooor/apple-music-patches` manually.
 
-<a href="https://morphe.software/add-source?github=Nich87/nich87-patches">
+<a href="https://morphe.software/add-source?github=saboooor/apple-music-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Enable pre-releases for development builds from `dev`.
+### AutoMix
 
-## Preview
+1. In Morphe Manager, choose an original Apple Music installer. AutoMix supports **7.0.0**, **7.0.1**, **7.0.2**, **7.0.3** and **7.1.0** on Android 11 or later. For split installs, use a complete XAPK.
+2. Select **AutoMix** from this source. Choose just one copy of each patch if you also have Nich87’s source or a standalone AutoMix bundle installed.
+3. In Apple Music, set **Settings → Audio → Crossfade → Automatic**. Open **Settings → Audio → AutoMix** or **Settings → Saboor Patches → Audio & Playback → AutoMix**.
+
+AutoMix matches beats, swaps the bass between songs and eases the next track back to its usual tempo. A close match gets up to 16 beats. A clash in key or overlapping vocals can shorten the blend to eight. If timing is unreliable, the player uses its usual transition. Manual and Off keep their original behaviour.
+
+**Beat looping** starts on. When both songs have a clear pulse and the vocals are unlikely to clash, AutoMix repeats one or two beats of the outgoing song twice as the bass switches. The song keeps playing underneath, so the loop adds no time. Turn it off to keep beat matching without repeats.
+
+**Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.
+
+<details>
+<summary>See the AutoMix settings</summary>
+<br>
+<img src=".github/assets/automix.png" alt="AutoMix switches for beat matching, beat looping, longer skips and softening overlapping vocals" width="310">
+</details>
+
+A locally signed APK may require a separate installation. Uninstalling Apple Music removes its local data and offline downloads. The [test notes](integration/automix/README.md) describe what has been verified with an emulator.
+
+Enable pre-releases in Manager to try development builds from `dev`.
+
+## Upstream preview
 
 Overview of the Apple Music patches (turn sound on for the on-device vocal separation demo):
 
@@ -163,7 +183,7 @@ For setup, validation and release rules, see [DEVELOPMENT.md](DEVELOPMENT.md). C
 
 ## Contributors
 
-[![Contributors to Nich87 Patches](https://contrib.rocks/image?repo=Nich87/nich87-patches)](https://github.com/Nich87/nich87-patches/graphs/contributors)
+[![Contributors to Saboor Patches](https://contrib.rocks/image?repo=saboooor/apple-music-patches)](https://github.com/saboooor/apple-music-patches/graphs/contributors)
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
 
@@ -172,7 +192,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
 
 ## Disclaimer
 
-Nich87 Patches is a completely independent project created **strictly for educational and learning purposes**.
+Saboor Patches is a completely independent project created **strictly for educational and learning purposes**.
 It is **not affiliated with, endorsed by, or associated with Apple Inc.**, Discord Inc., X Corp., or any other third-party app or service owner.
 All trademarks, logos and brand names belong to their respective owners.
 
@@ -185,4 +205,4 @@ The author and contributors assume no responsibility or liability for any damage
 Licensed under [GPLv3](LICENSE), with the name restrictions in [NOTICE](NOTICE).
 
 See [Third-party licenses and credits](THIRD_PARTY_LICENSES.md) for bundled components and optional downloads.
-In Apple Music, open **Settings → Nich87 Patches → Third-party licenses** to see the notices for the patches you applied.
+In Apple Music, open **Settings → Saboor Patches → Third-party licenses** to see the notices for the patches you applied.

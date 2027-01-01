@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /** Request deadlines and service budgets shared by recommendations and Discord artwork. */
 public final class PublicCatalogHttp {
     public static final int CANDIDATE_LIMIT = 25;
-    private static final String USER_AGENT = "Nich87Patches/1.0 ( https://github.com/Nich87/nich87-patches )";
+    private static final String USER_AGENT = "SaboorPatches/1.0 ( https://github.com/saboooor/apple-music-patches )";
     private static final RateLimit MUSICBRAINZ = new RateLimit(1100);
     private static final RateLimit DISCOGS = new RateLimit(1100);
     private static final RateLimit APPLE = new RateLimit(3100);

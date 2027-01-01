@@ -33,7 +33,7 @@ from GitHub CLI. Existing `GITHUB_ACTOR` and `GITHUB_TOKEN` environment values
 take precedence. The token is not written to a project file or passed as a
 command-line property.
 
-The default Gradle cache is `${TMPDIR:-/tmp}/nich87-patches-gradle-${UID}`.
+The default Gradle cache is `${TMPDIR:-/tmp}/apple-music-patches-gradle-${UID}`.
 Temporary caches may disappear after a reboot; Gradle will download
 dependencies again. Set `GRADLE_USER_HOME` to a private, persistent directory
 if preferred. Any `gpr.user` or `gpr.key` properties there must be current
@@ -75,9 +75,30 @@ that task replaces the release-managed `patches-list.json`.
 The Apple Music patches target `com.apple.android.music` 7.0.0 (1614),
 7.0.1 (1622), 7.0.2 (1624), 7.0.3 (1626), 7.1.0-beta (1629), and 7.1.0 (1635). Their tested
 input is an APK merged from an arm64 split set. Merge APKM or XAPK splits before
-applying the patches. Each patch can be selected independently.
+applying the patches. Each patch can be selected independently. AutoMix is restricted to the five stable versions and has also been tested with the original XAPK inputs.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
+
+### AutoMix
+
+AutoMix uses the host player’s analysis objects, renderer clocks and two PCM processor chains.
+The AutoMix module keeps Apple and ExoPlayer signatures in a compile-only library.
+The patch validates references against the actual target app before installing the hooks.
+The [shared Java module](automix-core/) provides timing rules, beat loops, mix curves and the stereo centre filter for this patch and vc-addon-discs.
+Keep its MIT notice when updating it. Both hosts apply loops to outgoing samples after time stretching.
+
+AutoMix targets the five stable versions above. Use the original ARM64 XAPK with Morphe Desktop 2.9.0.
+With a built bundle and original installer in the working directory, run the following command.
+
+```sh
+java -Xmx3g -jar morphe-desktop-2.9.0-all.jar patch \
+  --patches patches/build/libs/patches-*.mpp --exclusive --enable AutoMix \
+  --validate --verify-with-sdk="$ANDROID_HOME" --out .local/mixed.apk AppleMusic.xapk
+```
+
+Keep only the desired bundle in `patches/build/libs/`. Check the [instrumentation guide](integration/automix/README.md)
+for an account-free smoke test. Include **USB DAC bit-perfect output** in a second run to verify
+that its fade suppression still wraps AutoMix. USB Direct or bit-perfect output can suppress crossfading.
 
 ### Apple Music clone support
 
@@ -129,7 +150,7 @@ tab bar and mini-player into one row as you scroll down. Scroll back up or tap
 the left button to expand the bar. With no active mini-player, Apple Music
 keeps its usual navigation.
 
-In **Settings → Nich87 Patches → Navigation**, choose **Left button
+In **Settings → Saboor Patches → Navigation**, choose **Left button
 when minimized**. The default follows the current tab. Choose a specific tab
 to keep a shortcut to it on the left. Tapping that shortcut opens the tab
 unless it is already selected. If the chosen tab becomes unavailable, the
@@ -226,7 +247,7 @@ The Binaural label appears when the player reports the binaural mix.
 
 On Android 13 and later the optional `Binaural playback` patch prefers Apple's
 headphone mix when streaming to wired, USB or Bluetooth headsets on a device
-without native Atmos playback. For classic Bluetooth, open **Settings → Nich87 Patches → Audio & Playback
+without native Atmos playback. For classic Bluetooth, open **Settings → Saboor Patches → Audio & Playback
 → Binaural playback → Identify Bluetooth devices** and allow Nearby devices.
 Apple Music uses its usual selection when a playable binaural mix is unavailable.
 During online playback it requests the streaming variants again if the cached
@@ -373,7 +394,7 @@ pass on the stereo downmix and apply per-bin Wiener masks to all audible
 non-LFE channels (skipping silent channels) to preserve spatial placement and
 subwoofer bass without extra neural inference passes.
 
-Under Nich87 Patches → Audio & Playback → Vocal separation CPU threads, Automatic
+Under Saboor Patches → Audio & Playback → Vocal separation CPU threads, Automatic
 uses the calibration below by default. Adaptive starts from the cached CPU
 choice or two threads and adjusts between one and four workers. Fixed
 modes request one to four workers, capped by the available processors.
@@ -473,7 +494,7 @@ blending, outer refraction lip, luma-compressed YCC face treatment, ambient edge
 bleed, inline key/fill highlight, hue-preserving highlight clamping and a
 dual-lobe specular/diffuse SDF rim.
 
-On Android 13 and later, **Settings → Nich87 Patches → Appearance → Liquid Glass** provides
+On Android 13 and later, **Settings → Saboor Patches → Appearance → Liquid Glass** provides
 separate blur and opacity sliders. Both default to 50%, preserving the original
 rendering. Opacity tints the glass face toward white in light mode and charcoal
 in dark mode. Small circular buttons use a midtone sampled from the artwork
@@ -925,10 +946,10 @@ enable pre-releases in their Morphe Manager source to use development builds.
 Merge `dev` into `main` without squashing or rebasing. The upstream release
 automation also backmerges `main` into `dev`. Keep the long-lived branches.
 
-The GitHub repository must allow Actions to create and approve pull requests.
-The release job declares its own write permissions; the repository's default
-workflow token can remain read-only. Merge commits are enabled and squash /
-rebase merges are disabled to match the upstream release model.
+The release job declares its own write permissions. The repository's default
+workflow token can remain read-only. On forks the optional pull request job
+runs only when started manually and targets the fork. A local merge commit
+and push to `main` can publish a release without enabling bot pull requests.
 
 GitHub template generation with all branches can create `main` and `dev`
 with separate root commits. Check `git merge-base origin/main origin/dev`

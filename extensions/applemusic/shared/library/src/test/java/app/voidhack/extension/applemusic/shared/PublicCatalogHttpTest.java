@@ -51,7 +51,7 @@ public class PublicCatalogHttpTest {
                         assertFalse(getUseCaches());
                         assertNull(getRequestProperty("Authorization"));
                         assertEquals("application/json", getRequestProperty("Accept"));
-                        assertTrue(getRequestProperty("User-Agent").startsWith("Nich87Patches/"));
+                        assertTrue(getRequestProperty("User-Agent").startsWith("SaboorPatches/"));
                         return status;
                     }
 

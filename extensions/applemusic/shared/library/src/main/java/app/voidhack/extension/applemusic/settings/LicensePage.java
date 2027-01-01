@@ -42,7 +42,7 @@ final class LicensePage extends SettingsPage {
                     if (dialog.isShowing()) showDocument(blocks);
                 });
             } catch (IOException error) {
-                PatchLog.w("Nich87 Patches", "Could not read " + document.asset, error);
+                PatchLog.w("Saboor Patches", "Could not read " + document.asset, error);
                 activity.runOnUiThread(() -> {
                     if (dialog.isShowing()) createScrollBody().addView(text(label(activity, "license_error"), 16, false, secondary));
                 });
