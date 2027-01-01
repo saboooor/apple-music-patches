@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-01T09:04:33",
-  "description": "## [1.16.0](https://github.com/saboooor/apple-music-patches/compare/v1.15.0...v1.16.0) (2027-01-01)\n\n### ✨ New Features\n\n* add beat-matched AutoMix and optional beat loops to Apple Music ([7cc9b06](https://github.com/saboooor/apple-music-patches/commit/7cc9b062546cd007e47f5f8a6fd77a285e107ef0))\n\n### 🐛 Bug Fixes\n\n* declare Android 11 as the minimum for the five verified stable Apple Music installers ([520b6d1](https://github.com/saboooor/apple-music-patches/commit/520b6d1ba17c0ba846080df46f5685dbe83e9fe2))",
-  "download_url": "https://github.com/saboooor/apple-music-patches/releases/download/v1.16.0/patches-1.16.0.mpp",
+  "created_at": "2027-01-01T15:27:27",
+  "description": "## [1.17.0-dev.1](https://github.com/saboooor/apple-music-patches/compare/v1.16.0...v1.17.0-dev.1) (2027-01-01)\n\n### ✨ New Features\n\n* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([7442577](https://github.com/saboooor/apple-music-patches/commit/7442577df4cd36883556f6417e51cc19c0af026c))\n* show live AutoMix status and transition details in verbose mode ([931ab65](https://github.com/saboooor/apple-music-patches/commit/931ab65b2e948dbd0a9b12050f10218ffaadbe5b))",
+  "download_url": "https://github.com/saboooor/apple-music-patches/releases/download/v1.17.0-dev.1/patches-1.17.0-dev.1.mpp",
   "signature_download_url": "",
-  "version": "1.16.0"
+  "version": "1.17.0-dev.1"
 }
