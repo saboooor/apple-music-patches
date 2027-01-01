@@ -77,6 +77,8 @@
     <string name="voidhack_settings_automix_skips_summary">次の曲の先頭から最大1分間を調べ、長いフェードアウトの前に曲を切り替えます。</string>
     <string name="voidhack_settings_automix_vocals">ボーカルの重なりを抑える</string>
     <string name="voidhack_settings_automix_vocals_summary">ミックス中に中央で重なるボーカルの音量を下げます。</string>
+    <string name="voidhack_settings_automix_stems_auto">自動</string>
+    <string name="voidhack_settings_automix_stems_auto_summary">両方の曲を比較して、ボーカルがより際立つ曲の歌声と、もう一方の伴奏を重ねます。</string>
     <string name="voidhack_settings_automix_stems_off">オフ</string>
     <string name="voidhack_settings_automix_stems_vocals">ボーカルを先に</string>
     <string name="voidhack_settings_automix_stems_beat">伴奏を先に</string>
@@ -95,7 +97,7 @@
     <string name="voidhack_settings_automix_status_stems_vocals">ステム分離・ボーカルを先に</string>
     <string name="voidhack_settings_automix_status_stems_beat">ステム分離・伴奏を先に</string>
     <string name="voidhack_settings_automix_loops">ビートループ</string>
-    <string name="voidhack_settings_automix_loops_summary">低音を切り替えるときに、前の曲の1拍、2拍、4拍または8拍を繰り返します。</string>
+    <string name="voidhack_settings_automix_loops_summary">前の曲の1〜8拍を3〜6回繰り返し、ゆっくりフェードアウトします。</string>
     <string name="voidhack_settings_automix_verbose">詳細表示モード</string>
     <string name="voidhack_settings_automix_verbose_summary">「再生中」とミニプレイヤーの上にミックスの状態を表示します。</string>
     <string name="voidhack_settings_automix_status_waiting">次の曲を待っています</string>

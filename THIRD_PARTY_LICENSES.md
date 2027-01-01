@@ -25,8 +25,8 @@ be opened as ZIP files.
 ## AutoMix
 
 [AutoMix Core](https://github.com/saboooor/automix-core) supplies shared timing, gain curves, beat loops and filters for this patch and [vc-addon-discs](https://github.com/saboooor/media-vc-addon).
-The [MIT notice](https://github.com/saboooor/automix-core/blob/v1.1.0-dev.1/LICENSE) covers the core mixer, including the two-stem transition and sample alignment.
-The optional [MDX transform](https://github.com/saboooor/automix-core/tree/v1.1.0-dev.1/mdx) retains this project’s GPLv3 license and notice. The vocal separation patch supplies the model and runtime credits below.
+The [MIT notice](https://github.com/saboooor/automix-core/blob/v1.1.0-dev.2/LICENSE) covers the core mixer, including the two-stem transition and sample alignment.
+The optional [MDX transform](https://github.com/saboooor/automix-core/tree/v1.1.0-dev.2/mdx) retains this project’s GPLv3 license and notice. The vocal separation patch supplies the model and runtime credits below.
 [apple-bonkers’ AutoMix patch](https://github.com/apple-bonkers/apple-patches/releases/tag/v1.15.0)
 informed the use of Apple Music’s analysis metadata. This implementation uses its own planner and audio processing.
 

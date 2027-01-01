@@ -92,7 +92,8 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
     }
 
     static String stemLabel(Context context, StemMix.Mode mode) {
-        return PatchSettings.label(context, mode == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals" :
+        return PatchSettings.label(context, mode == StemMix.Mode.AUTO ? "automix_stems_auto" :
+                mode == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals" :
                 mode == StemMix.Mode.BEAT_FIRST ? "automix_stems_beat" : "automix_stems_off");
     }
 
@@ -198,7 +199,8 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
         } else {
             boolean installed = separation.installed(context);
             Runnable describe = () -> {
-                String detail = selected[0] == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals_summary" :
+                String detail = selected[0] == StemMix.Mode.AUTO ? "automix_stems_auto_summary" :
+                        selected[0] == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals_summary" :
                         selected[0] == StemMix.Mode.BEAT_FIRST ? "automix_stems_beat_summary" : "automix_stems_summary";
                 note.setText(PatchSettings.label(context, detail));
                 if (selected[0] != StemMix.Mode.OFF) note.append(" " + PatchSettings.label(context, "automix_stems_limits"));

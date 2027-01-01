@@ -333,7 +333,9 @@ public class Probe extends Instrumentation {
                     boolean.class, double.class, beatLoop.getClass()).invoke(null, .12, false, 0.0, beatLoop);
             sh.set(bus, shaped);
             int n = (int) Math.round(48 * (Double) get(beatLoop, "phraseMs"));
-            int count = 3 * n + 1024;
+            int repeats = (Integer) get(beatLoop, "repeats");
+            ok(repeats == 5, "five repeats for a 48-beat transition");
+            int count = (repeats + 1) * n + 1024;
             ByteBuffer input = ByteBuffer.allocateDirect(2 * enc * count).order(ByteOrder.nativeOrder());
             for (int i = 0; i < count; i++) {
                 float value = i < n ? .375f : .0625f;
@@ -344,13 +346,14 @@ public class Probe extends Instrumentation {
             processor.getMethod("queueInput", ByteBuffer.class).invoke(last, input.asReadOnlyBuffer());
             out = ((ByteBuffer) processor.getMethod("getOutput").invoke(last)).order(ByteOrder.nativeOrder());
             ok(out.remaining() == input.remaining(), "loop preserves duration " + enc);
-            for (int repeat = 1; repeat <= 3; repeat++) {
+            for (int repeat = 1; repeat <= repeats + 1; repeat++) {
                 int index = 2 * enc * (repeat * n + 800);
                 float l = enc == 2 ? out.getShort(index) / 32768f : out.getFloat(index);
                 float r = enc == 2 ? out.getShort(index + 2) / 32768f : out.getFloat(index + 4);
-                float expected = repeat < 3 ? .375f : .0625f;
+                double x = Math.min(1, Math.max(0, ((repeat - 3) * n + 800.0) / ((repeats - 2) * n - 1)));
+                float expected = (float) (.375 - .3125 * x * x * (3 - 2 * x));
                 ok(Math.abs(l - expected) < .0001 && Math.abs(r + expected / 2) < .0001,
-                        (repeat < 3 ? "stereo loop repeat " + repeat : "resume live audio") + " PCM " + enc);
+                        (repeat <= repeats ? "stereo loop repeat " + repeat : "resume live audio") + " PCM " + enc);
             }
             processor.getMethod("reset").invoke(last);
         }
@@ -914,8 +917,7 @@ public class Probe extends Instrumentation {
         return processor;
     }
 
-    // Only the captured phrase is loud. The two repeats must stay loud while the live
-    // input is quiet. Disregard the brief crossfade when measuring the return to live PCM.
+    // The first two repeats stay loud. The last repeats fade into quiet live PCM.
     void checkPhrase(Object processor, int frames, int pass) throws Exception {
         Class<?> api = type(AUDIO + "AudioProcessor");
         ByteBuffer pcm = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder());
@@ -931,7 +933,7 @@ public class Probe extends Instrumentation {
         result.position(480 * 4);
         int peak = 0;
         while (result.hasRemaining()) peak = Math.max(peak, Math.abs((int) result.getShort()));
-        ok(pass == 3 ? peak < 1800 : peak > 8000, "renderer output level, pass " + pass);
+        ok(pass == 6 ? peak < 1800 : pass <= 3 ? peak > 8000 : peak > 1200, "renderer output level, pass " + pass);
     }
 
     // Move the test period so the idle renderer clock reaches the requested point.
@@ -972,13 +974,13 @@ public class Probe extends Instrumentation {
         ok(get(get(busA, "shape"), "loop") == null, "no early loop on decoder");
         double speed = (Float) get(parameters.invoke(clock), "speed");
         ok(Math.abs(speed - Math.sqrt(1 / .9375)) < .002, "renderer accepts matched tempo");
-        for (int pass = 0; pass <= 3; pass++) {
+        for (int pass = 0; pass <= 6; pass++) {
             long elapsed = capture + Math.round(pass * phraseMs);
             step(mixer, clock, start + 1000L * elapsed);
             Object out = get(busA, "shape"), in = get(busB, "shape");
             ok(get(out, "loop") == beatLoop && get(in, "loop") == null,
                     "outgoing-only loop at " + elapsed + " ms");
-            checkPhrase(ac, pass == 3 ? 960 : frames, pass);
+            checkPhrase(ac, pass == 6 ? 960 : frames, pass);
         }
         Object phase = step(mixer, clock, start + 1000L * duration);
         ok(phase.toString().equals("COMPLETED") && get(get(busA, "shape"), "loop") == null,

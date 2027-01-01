@@ -88,6 +88,7 @@ final class Mixer {
     private final double risk;
     private final BeatLoop.Gate loop;
     private final StemMix stems;
+    private boolean skipLoop;
     private final double middle;
     private long lastLevel = -LEVEL_INTERVAL_US, lastTempo = -TEMPO_INTERVAL_US;
     private FadePhase phase = FadePhase.FADE_OUT;
@@ -95,7 +96,7 @@ final class Mixer {
 
     void reportTo(MixStatus report) {
         status = report;
-        report.skipLoop = stems != null && !StemMix.allowBeatLoop(stems.mode);
+        report.skipLoop = skipLoop;
         report.cue(MixStatus.Stage.MIXING, plan, cue, lead.canStretch() && follow.canStretch(),
                 lead.bus != null && follow.bus != null);
     }
@@ -115,8 +116,8 @@ final class Mixer {
             lead.bus.stemDeck = stems.outgoing;
             follow.bus.stemDeck = stems.incoming;
         } else stems = null;
-        boolean allowLoop = stems == null || StemMix.allowBeatLoop(stems.mode);
-        loop = new BeatLoop.Gate(Settings.beatLoops && allowLoop ? cue.loop : null);
+        skipLoop = stems != null && !StemMix.allowBeatLoop(stems.order());
+        loop = new BeatLoop.Gate(Settings.beatLoops && !skipLoop ? cue.loop : null);
     }
 
     FadePhase update(MediaPeriodHolder outgoing, long rendererUs) throws Exception {
@@ -131,8 +132,12 @@ final class Mixer {
             if (!lead.bus.canSeparate() || !follow.bus.canSeparate() || Settings.stemMode != stems.mode)
                 stems.stop();
             else stems.update(t);
+            // Decide before capture, never start a partial phrase or loop a vocal.
+            if (cue.loop != null && elapsed / 1000 >= cue.loop.captureAtMs && !stems.stopped()
+                    && stems.order() != StemMix.Mode.VOCALS_FIRST) skipLoop = true;
         }
         if (status != null) {
+            status.skipLoop = skipLoop;
             status.stems = stemStatus(t);
             // The incoming format may become known after the first tick.
             status.floatTempo = lead.floating() || follow.floating();
@@ -149,7 +154,7 @@ final class Mixer {
             return phase;
         }
 
-        BeatLoop.Cue phrase = loop.at(elapsed / 1000);
+        BeatLoop.Cue phrase = skipLoop ? null : loop.at(elapsed / 1000);
         boolean sweep = Settings.sweep;
         if (lead.bus != null) lead.bus.shape = StereoBlend.Shape.at(t, false, risk, phrase, sweep, plan.beats);
         if (follow.bus != null) follow.bus.shape = StereoBlend.Shape.at(t, true, risk, null, sweep, plan.beats);
@@ -158,7 +163,7 @@ final class Mixer {
             if (lead.canStretch() && follow.canStretch()) {
                 // Meet at the geometric mean for the bass swap. Leave the incoming
                 // renderer at native speed by the time the host releases the old one.
-                // Keep the loop and the incoming beat at one speed until the last repeat ends.
+                // Ease the tempo back while the final repeats fade into live audio.
                 double release = phrase == null ? 0.65 : 0.78;
                 double adjustment = MixRules.tempoRamp(t, middle)
                         + (1 / cue.speed - middle) * MixRules.ease((t - release) / (1 - release));
@@ -175,7 +180,7 @@ final class Mixer {
         if (Settings.separation != null && Settings.separation.manual()) return MixStatus.Stems.MANUAL;
         if (stems == null || stems.stopped() || !lead.bus.canSeparate() || !follow.bus.canSeparate() ||
                 Settings.stemMode != stems.mode) return MixStatus.Stems.DRY;
-        if (stems.active()) return stems.mode == StemMix.Mode.VOCALS_FIRST ?
+        if (stems.active()) return stems.order() == StemMix.Mode.VOCALS_FIRST ?
                 MixStatus.Stems.VOCALS : MixStatus.Stems.BEAT;
         return !stems.ready() && progress < 1 ?
                 MixStatus.Stems.WAIT : MixStatus.Stems.DRY;

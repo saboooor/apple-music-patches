@@ -159,7 +159,7 @@ public class StereoBlendTest {
             StereoBlend dsp = new StereoBlend(48000);
             BeatLoop.Cue cue = BeatLoop.plan(500, 8, 1, 0, 1);
             assertNull(StereoBlend.Shape.at(.6, true, 0, cue).loop);
-            for (int packet = 0; packet < 100; packet++) {
+            for (int packet = 0; packet < 105; packet++) {
                 float value = packet < 25 ? .375f : .0625f;
                 ByteBuffer in = ByteBuffer.allocateDirect(960 * 2 * encoding).order(java.nio.ByteOrder.nativeOrder());
                 for (int i = 0; i < 960; i++) {
@@ -171,11 +171,12 @@ public class StereoBlendTest {
                 StereoBlend.Shape shape = StereoBlend.Shape.at(.15, false, 0, cue);
                 dsp.process(in.asReadOnlyBuffer(), out, encoding, shape);
                 assertEquals(in.remaining(), out.position());
-                float expected = packet < 75 ? .375f : .0625f;
+                double x = Math.max(0, Math.min(1, ((packet - 75) * 960 + 600) / 23999.0));
+                float expected = (float) (.375 - .3125 * x * x * (3 - 2 * x));
                 int i = 600 * encoding * 2;
-                assertEquals(expected, encoding == 2 ? out.getShort(i) / 32768f : out.getFloat(i), 0);
+                assertEquals(expected, encoding == 2 ? out.getShort(i) / 32768f : out.getFloat(i), .00002);
                 assertEquals(-expected / 2, encoding == 2 ?
-                        out.getShort(i + 2) / 32768f : out.getFloat(i + 4), 0);
+                        out.getShort(i + 2) / 32768f : out.getFloat(i + 4), .00002);
             }
             dsp.reset();
         }

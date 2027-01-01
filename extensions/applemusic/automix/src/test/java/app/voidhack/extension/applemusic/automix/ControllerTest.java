@@ -532,7 +532,7 @@ public class ControllerTest {
     }
 
     @Test public void bothDecksUseOneTempoStageAndReportOnlyAudibleStems() {
-        for (StemMix.Mode mode : new StemMix.Mode[]{StemMix.Mode.VOCALS_FIRST, StemMix.Mode.BEAT_FIRST}) {
+        for (StemMix.Mode mode : new StemMix.Mode[]{StemMix.Mode.AUTO, StemMix.Mode.VOCALS_FIRST, StemMix.Mode.BEAT_FIRST}) {
             Host pair = new Host();
             StemProcessingTest.Source model = new StemProcessingTest.Source();
             Settings.separation = model;
@@ -550,7 +550,7 @@ public class ControllerTest {
             assertEquals(1f,pair.b.parameters.speed,0);
             assertTrue(pair.tick(12_000_000));
             assertEquals(MixStatus.Stems.WAIT,MixStatus.current().stems);
-            assertEquals(mode == StemMix.Mode.BEAT_FIRST,MixStatus.current().skipLoop);
+            assertEquals(mode != StemMix.Mode.VOCALS_FIRST,MixStatus.current().skipLoop);
             assertEquals(.9375, b.speed / a.speed, .001);
             assertEquals(1f,pair.a.parameters.speed,0);
             ByteBuffer shortPcm = ByteBuffer.allocateDirect(960 * 4).order(ByteOrder.nativeOrder());
@@ -575,7 +575,7 @@ public class ControllerTest {
             }
             assertTrue(model.calls >= 2);
             assertTrue(pair.tick(12_250_000));
-            assertEquals(mode == StemMix.Mode.VOCALS_FIRST ? MixStatus.Stems.VOCALS :
+            assertEquals(mode != StemMix.Mode.BEAT_FIRST ? MixStatus.Stems.VOCALS :
                     MixStatus.Stems.BEAT, MixStatus.current().stems);
             assertEquals(mode == StemMix.Mode.BEAT_FIRST ? .25 : .125, left, .004);
             assertEquals(mode == StemMix.Mode.BEAT_FIRST ? .125 : .25, right, .004);
