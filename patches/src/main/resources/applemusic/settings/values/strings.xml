@@ -39,7 +39,7 @@
     <string name="voidhack_settings_license_model">Model credits</string>
     <string name="voidhack_settings_license_error">Couldn’t open the bundled document.</string>
     <string name="voidhack_settings_repository">Repository</string>
-    <string name="voidhack_settings_profile">Profile</string>
+    <string name="voidhack_settings_upstream">Upstream project</string>
     <string name="voidhack_settings_link_error">Couldn’t open the GitHub link.</string>
     <string name="voidhack_settings_version_info">Version information</string>
     <string name="voidhack_settings_applied_patches">Applied patches</string>
@@ -67,4 +67,13 @@
     <string name="voidhack_settings_copy_failed">Couldn’t copy the text. Save it to a file instead.</string>
     <string name="voidhack_settings_export_logs">Save to file</string>
     <string name="voidhack_settings_exported_logs">File saved.</string>
+    <string name="voidhack_settings_automix_summary">Beat matching for Automatic crossfade</string>
+    <string name="voidhack_settings_automix_enabled">Enable AutoMix</string>
+    <string name="voidhack_settings_automix_enabled_summary">Set Crossfade to Automatic to blend songs on the beat.</string>
+    <string name="voidhack_settings_automix_skips">Longer skips</string>
+    <string name="voidhack_settings_automix_skips_summary">Look up to a minute into the next song and mix out before a long fade.</string>
+    <string name="voidhack_settings_automix_vocals">Soften overlapping vocals</string>
+    <string name="voidhack_settings_automix_vocals_summary">Lower competing voices in the stereo centre during a mix.</string>
+    <string name="voidhack_settings_automix_loops">Beat looping</string>
+    <string name="voidhack_settings_automix_loops_summary">Repeat one or two beats as the bass switches songs.</string>
 </resources>

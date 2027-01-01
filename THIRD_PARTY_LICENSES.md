@@ -1,12 +1,12 @@
 # Third-party licenses and credits
 
-Nich87 Patches is based on the [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template).
+Saboor Patches is a fork of [Nich87 Patches](https://github.com/Nich87/nich87-patches), based on the [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template).
 The [patch list generator](patches/src/main/kotlin/util/PatchListGenerator.kt)
 is copyright 2025 Morphe. The project uses [GPLv3](LICENSE) with the naming
 restrictions in [NOTICE](NOTICE).
 The components below retain their own licenses and notices.
 
-In Apple Music, open **Settings → Nich87 Patches → Third-party licenses** to
+In Apple Music, open **Settings → Saboor Patches → Third-party licenses** to
 read the original documents offline. The entry appears when you apply any of
 the patches below, including USB DAC bit-perfect output on its own.
 
@@ -17,9 +17,17 @@ be opened as ZIP files.
 
 | Apple Music patch | Directory in the `.mpp` | Directory in the patched APK |
 | --- | --- | --- |
+| AutoMix | `licenses/Discs-MIT.txt` | `assets/voidhack/licenses/Discs-MIT.txt` |
 | On-device pronunciation guides | `applemusic/lyrics/kuromoji/META-INF/` | `assets/voidhack/lyrics/kuromoji/` |
 | USB DAC bit-perfect output | `applemusic/quality/notices/` | `assets/voidhack/quality/` |
 | On-device vocal separation | `applemusic/sing-runtime/notices/` | `assets/voidhack/sing/` |
+
+## AutoMix
+
+AutoMix shares its timing rules, beat loops and stereo centre filter with [vc-addon-discs](https://github.com/saboooor/media-vc-addon).
+See the [MIT notice](automix-core/LICENSE) for the shared code.
+[apple-bonkers’ AutoMix patch](https://github.com/apple-bonkers/apple-patches/releases/tag/v1.15.0)
+informed the use of Apple Music’s analysis metadata. This implementation uses its own planner and audio processing.
 
 ## Kuromoji and IPADIC
 
