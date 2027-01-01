@@ -45,13 +45,17 @@ Add the source to Morphe Manager with the button below, or enter `https://github
 2. Select **AutoMix** from this source. Choose just one copy of each patch if you also have Nich87’s source or a standalone AutoMix bundle installed.
 3. In Apple Music, set **Settings → Audio → Crossfade → Automatic**. Open **Settings → Audio → AutoMix** or **Settings → Saboor Patches → Audio & Playback → AutoMix**.
 
-AutoMix matches beats, swaps the bass between songs and eases the next track back to its usual tempo. A close match gets up to 16 beats. A clash in key or overlapping vocals can shorten the blend to eight. If timing is unreliable, the player uses its usual transition. Manual and Off keep their original behaviour.
+AutoMix matches beats, swaps the bass between songs and eases the next track back to its usual tempo. Strong matches can overlap for **up to 64 beats or 32 seconds**, with a limit of one third of either song. At 120 BPM, 48 beats last 24 seconds and 64 beats last 32 seconds. Short tracks, limited buffering, clashing keys or overlapping vocals can shorten the mix. If timing is unreliable, the player uses its usual transition. Manual and Off keep their original behaviour.
 
 **Lossless and Hi-Res Lossless** work automatically in stereo. Leave your audio quality setting as it is. When Apple Music uses floating-point audio, AutoMix adjusts tempo at the original sample rate without reducing it to 16-bit. Verbose mode shows **Tempo ramp (float PCM)** during these adjustments. The mix changes audio samples, so USB Direct and bit-perfect modes can disable crossfading.
 
-**Beat looping** starts on. When both songs have a clear pulse and the vocals are unlikely to clash, AutoMix repeats one or two beats of the outgoing song twice as the bass switches. The song keeps playing underneath, so the loop adds no time. Turn it off to keep beat matching without repeats.
+**Beat looping** starts on. When both songs have a clear pulse and the vocals are unlikely to clash, AutoMix repeats a 1, 2, 4 or 8 beat phrase from the outgoing song twice as the bass switches. The song keeps playing underneath, so the loop adds no time. Turn it off to keep beat matching without repeats.
 
-**Filter sweep** gently softens the outgoing song’s highs and the incoming song’s lows. Switch it off to keep beat matching, beat loops and the bass handoff without the sweep. AutoMix limits the combined volume of both songs during the overlap.
+**Filter sweep** gently softens the outgoing song’s highs and the incoming song’s lows. During a long blend, the incoming mids play over the old bassline, then the outgoing mids linger over the new one. The bass swap takes at most eight beats. The filters affect instruments as well as voices and cannot isolate vocals. Switching off the sweep keeps beat matching, beat loops and the bass handoff. AutoMix limits the combined volume of both songs during the overlap.
+
+**Stem mixing** is optional. Select **On-device vocal separation** alongside **AutoMix** when patching. In AutoMix settings choose **Vocals first** for the next singer over the current backing, or **Beat first** for the current singer over the next backing. Beat first skips the beat loop so a line of singing plays only once. Leave the lyrics slider centred. Tapping OK with a mode selected downloads the 30 MB model once if needed. After it loads, start a fresh pair of stereo tracks.
+
+The device estimates vocals and a single backing track locally. Expect some bleed. Beat-matched transitions of eight seconds or more can use stems. The player decodes 7.5 seconds ahead, so starting and seeking can take longer. Verbose mode shows when both estimates are in use. When a device cannot keep up, AutoMix uses the regular blend. Turn **Stem mixing** off to remove the extra buffer on new tracks.
 
 **Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.
 
@@ -64,7 +68,7 @@ Select **Now Playing swipe gestures** separately to change tracks by swiping lef
 <details>
 <summary>See the AutoMix settings</summary>
 <br>
-<img src=".github/assets/automix.png" alt="AutoMix settings with Verbose mode showing a ready eight-second mix and a two-beat loop" width="310">
+<img src=".github/assets/automix.png" alt="AutoMix settings with Verbose mode showing a ready 24-second mix and a four-beat loop" width="310">
 </details>
 
 A locally signed APK may require a separate installation. Uninstalling Apple Music removes its local data and offline downloads. The [test notes](integration/automix/README.md) describe what has been verified with an emulator.

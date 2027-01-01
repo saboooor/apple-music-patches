@@ -1,10 +1,11 @@
 package app.voidhack.extension.applemusic.sing;
 
+import ca.saboor.discs.audio.mix.VocalModel;
 import java.io.File;
 
 final class SingModelFiles {
-    static final String MODEL_NAME = "UVR_MDXNET_1_9703.onnx";
-    static final long MODEL_BYTES = 29_704_436L;
+    static final String MODEL_NAME = VocalModel.FILE;
+    static final long MODEL_BYTES = VocalModel.MODEL_BYTES;
 
     private SingModelFiles() {}
 

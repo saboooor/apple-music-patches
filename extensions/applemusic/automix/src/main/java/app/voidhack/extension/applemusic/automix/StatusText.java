@@ -29,6 +29,7 @@ final class StatusText extends TextView {
     private Stage previous;
     private Details lastDetails;
     private int lastPercent;
+    private MixStatus.Stems lastStems;
     private Format lastLayout;
     private boolean lastLoops, lastDuck, lastFloat, lastSweep;
 
@@ -67,12 +68,16 @@ final class StatusText extends TextView {
         Stage stage = status.stage();
         Details details = stage.detailed() ? status.details : null;
         int percent = stage == Stage.MIXING || stage == Stage.PAUSED ? status.percent : -1;
-        boolean loops = percent >= 0 || Settings.beatLoops;
+        MixStatus.Stems stems = percent >= 0 ? status.stems : MixStatus.Stems.OFF;
+        boolean separated = stems == MixStatus.Stems.VOCALS || stems == MixStatus.Stems.BEAT;
+        boolean loops = percent >= 0 ? !status.skipLoop : Settings.beatLoops &&
+                !(Settings.canUseStems() && Settings.stemMode == ca.saboor.discs.audio.mix.StemMix.Mode.BEAT_FIRST);
         boolean useFloat = percent >= 0 && status.floatTempo;
         boolean duck = percent >= 0 || Settings.duck;
         if (stage == previous && details == lastDetails && percent == lastPercent && layout == lastLayout
                 && loops == lastLoops && duck == lastDuck && useFloat == lastFloat
-                && sweep == lastSweep) return false;
+                && stems == lastStems && sweep == lastSweep) return false;
+        lastStems = stems;
         previous = stage;
         lastDetails = details;
         lastPercent = percent;
@@ -90,6 +95,9 @@ final class StatusText extends TextView {
         text.setSpan(new ForegroundColorSpan(0xffff8194), 0, text.length(), SPAN);
         text.append(DOT).append(label(stage.name().toLowerCase(Locale.ROOT)));
         if (percent >= 0) text.append(" ").append(String.valueOf(percent)).append("%");
+        if (stems != MixStatus.Stems.OFF) {
+            text.append(DOT).append(label("stems_" + stems.name().toLowerCase(Locale.ROOT)));
+        }
         if (details != null) {
             text.append(DOT).append(String.format(locale, label("duration"), details.durationMs / 1000.0));
             if (loops && details.loopBeats > 0) {
@@ -104,9 +112,11 @@ final class StatusText extends TextView {
                 StringJoiner effects = new StringJoiner(DOT);
                 if (details.ramp && useFloat) text.append("\n").append(label("ramp_float"));
                 else if (details.ramp) effects.add(label("ramp"));
-                if (details.stereo && sweep) effects.add(label("sweep"));
-                if (details.stereo) effects.add(label("bass"));
-                if (duck && details.duck) effects.add(label("duck"));
+                if (!separated) {
+                    if (details.stereo && sweep) effects.add(label("sweep"));
+                    if (details.stereo) effects.add(label("bass"));
+                    if (duck && details.duck) effects.add(label("duck"));
+                }
                 if (effects.length() != 0) text.append("\n").append(effects.toString());
             }
             text.append("\n").append(String.format(locale, label("timing"), time(details.startMs), time(details.cueMs)));

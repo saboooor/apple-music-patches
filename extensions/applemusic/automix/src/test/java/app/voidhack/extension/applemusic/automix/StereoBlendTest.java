@@ -125,10 +125,10 @@ public class StereoBlendTest {
             double t = i / 1000.0;
             StereoBlend.Shape a = StereoBlend.Shape.at(t, false, 1);
             StereoBlend.Shape b = StereoBlend.Shape.at(t, true, 1);
-            assertEquals(1, a.bass + b.bass, 1e-9);
-            assertTrue(b.bass >= previous && b.bass - previous <= 0.0051);
-            previous = b.bass;
-            assertTrue(a.cut >= 0 && a.cut <= 0.5 && b.cut >= 0 && b.cut <= 0.5);
+            assertEquals(1, a.filter.bass + b.filter.bass, 1e-9);
+            assertTrue(b.filter.bass >= previous && b.filter.bass - previous <= 0.0051);
+            previous = b.filter.bass;
+            assertTrue(a.filter.cut >= 0 && a.filter.cut <= 0.5 && b.filter.cut >= 0 && b.filter.cut <= 0.5);
         }
         assertEquals(1, previous, 0);
     }

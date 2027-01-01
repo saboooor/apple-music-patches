@@ -5,6 +5,11 @@ import static org.junit.Assert.*;
 import app.voidhack.extension.applemusic.automix.MixStatus.Stage;
 
 import ca.saboor.discs.audio.mix.MixRules;
+import ca.saboor.discs.audio.mix.StemMix;
+import com.google.android.exoplayer2.audio.AudioProcessor;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import com.apple.android.music.mediaapi.models.AudioAnalysis;
 import com.apple.android.music.mediaapi.models.audioanalysis.attributes.Beats;
 import com.apple.android.music.playback.model.PlayerMediaItem;
@@ -22,7 +27,7 @@ import org.junit.Test;
 
 /** Exercise the public bytecode hooks, including the handoff from composition to playback. */
 public class ControllerTest {
-    private static final long START = 172_000_000;
+    private static final long START = 156_000_000;
     private static final long OFFSET = 62_000_000;
 
     private static final class Item implements PlayerMediaItem {
@@ -55,7 +60,7 @@ public class ControllerTest {
     private static final class Period extends MediaPeriodHolder {
         Period next;
         int index;
-        long buffered = 15_000_000, sought = -1, seekError;
+        long buffered = 35_000_000, sought = -1, seekError;
         Period(int index) {
             this.index = index;
             this.prepared = true;
@@ -84,7 +89,7 @@ public class ControllerTest {
         boolean ended;
         PlaybackParameters parameters = new PlaybackParameters(1, 0.95f, false);
         final Object audioSink = new Object();
-        Output() { BlendProcessor.append(audioSink, new com.google.android.exoplayer2.audio.AudioProcessor[0]); }
+        final BlendProcessor processor = (BlendProcessor) BlendProcessor.append(audioSink, new AudioProcessor[0])[0];
         @Override public MediaClock getMediaClock() { return this; }
         @Override public long getPositionUs() { return time; }
         @Override public PlaybackParameters getPlaybackParameters() { return parameters; }
@@ -133,6 +138,8 @@ public class ControllerTest {
         Settings.verbose = false;
         Settings.sweep = true;
         Settings.beatLoops = true;
+        Settings.separation = null;
+        Settings.stemMode = StemMix.Mode.OFF;
     }
 
     @Test public void playbackUsesMediaClockAndRestoresPitchSpeedAndDsp() {
@@ -157,13 +164,13 @@ public class ControllerTest {
         host.tick(3_000_000);
         assertEquals(messages, host.b.messages);
         host.paused = false;
-        host.tick(4_000_000);
+        host.tick(12_000_000);
         assertEquals(FadePhase.FADE_IN, host.fadePhase);
         assertEquals(.9375, host.b.parameters.speed / host.a.parameters.speed, .001);
         assertEquals(.5, host.a.gain, .00001);
         assertEquals(.5, host.b.gain, .00001);
         assertNotSame(StereoBlend.Shape.FLAT, BlendProcessor.forRenderer(host.b).shape);
-        host.tick(8_000_000);
+        host.tick(24_000_000);
         assertEquals(FadePhase.COMPLETED, host.fadePhase);
         assertEquals(0, host.a.gain, 0);
         assertEquals(1, host.b.gain, 0);
@@ -174,15 +181,16 @@ public class ControllerTest {
 
     @Test public void staleTimedOutOrInaccurateSeeksDoNotStart() {
         host.compose();
-        assertEquals(-1, host.start(100_000));
+        assertEquals(-1, host.start(20_100_000));
         assertEquals(Stage.LATE, MixStatus.current().stage());
         assertEquals(-1, host.in.sought);
         host.compose();
         host.in.buffered = 900_000;
+        host.secondTrackOffsetUs = START;
         assertEquals(-1, host.start(1));
         assertEquals(-1, host.in.sought);
         assertEquals(Stage.BUFFER, MixStatus.current().stage());
-        host.in.buffered = 12_000_000;
+        host.in.buffered = 35_000_000;
         host.in.seekError = 250_000;
         host.compose();
         assertEquals(-1, host.start(1));
@@ -234,14 +242,76 @@ public class ControllerTest {
         assertFalse(AutoMix.hold(host, host.out, START + OFFSET));
     }
 
+    @Test public void latePreloadCanCatchTheNextWindowBeforeAppleWouldHaveStarted() {
+        host.secondTrackOffsetUs = START + 17_000_000;
+        host.compose();
+        host.in.buffered = 900_000;
+        assertEquals(0, host.start(0));
+        assertEquals(-1, host.in.sought);
+        assertEquals(16_000, MixStatus.current().details.durationMs);
+        host.in.buffered = 18_000_000;
+        assertEquals(0, host.start(7_900_000));
+        assertEquals(1, host.start(8_000_000));
+        assertEquals(225_000, host.in.sought);
+    }
+
+    @Test public void unavailableShorterWindowDoesNotStealTheStockStartDeadline() {
+        host.secondTrackOffsetUs = START + 5_000_000;
+        host.compose();
+        host.in.buffered = 1_000_000;
+        assertEquals(0, host.start(0));
+        assertEquals(0, host.start(4_800_000));
+        assertEquals(-1, host.start(4_910_000));
+        assertEquals(Stage.BUFFER, MixStatus.current().stage());
+        assertEquals(-1, host.in.sought);
+    }
+
+    @Test public void longBlendKeepsEachBasslineUnderTheOtherDeckBeforeAndAfterTheSwap() {
+        BlendProcessor.Bus a = BlendProcessor.forRenderer(host.a), b = BlendProcessor.forRenderer(host.b);
+        host.compose();
+        assertEquals(1, host.start(0));
+        assertTrue(host.tick(9_600_000));
+        assertEquals(1.0, a.shape.filter.bass, 0);
+        assertEquals(0.0, b.shape.filter.bass, 0);
+        assertTrue(host.tick(14_400_000));
+        assertEquals(0.0, a.shape.filter.bass, 0);
+        assertEquals(1.0, b.shape.filter.bass, 0);
+    }
+
+    @Test public void bufferShortageMovesToALaterBarWithoutSeekingOrReplayingTheIntro() {
+        host.compose();
+        host.in.buffered = 15_000_000;
+        assertEquals(0, host.start(0));
+        assertEquals(-1, host.in.sought);
+        assertEquals(12_000, MixStatus.current().details.durationMs);
+        assertEquals(168_000, MixStatus.current().details.startMs);
+        assertEquals(0, host.start(11_900_000));
+        assertEquals(1, host.start(12_000_000));
+        assertEquals(225_000, host.in.sought);
+        assertTrue(host.tick(18_000_000));
+        assertEquals(50, MixStatus.current().percent);
+        assertTrue(host.tick(24_000_000));
+        assertEquals(FadePhase.COMPLETED, host.fadePhase);
+    }
+
+    @Test public void latePreparationUsesAnAlignedShorterWindowAndItsOwnLoop() {
+        host.compose();
+        assertTrue(AutoMix.hold(host, host.out, START + OFFSET + 15_000_000));
+        assertEquals(0, host.start(15_000_000));
+        assertEquals(8_000, MixStatus.current().details.durationMs);
+        assertEquals(2, MixStatus.current().details.loopBeats);
+        assertEquals(1, host.start(16_010_000));
+        assertEquals(225_000, host.in.sought);
+    }
+
     @Test public void alignedFullScalePeaksStayInRangeAndTheFadeKeepsTheSameBalance() {
         host.compose();
         assertEquals(1, host.start(0));
-        for (int ms = 0; ms <= 8000; ms += 20) {
+        for (int ms = 0; ms <= 24000; ms += 20) {
             assertTrue(host.tick(ms * 1000L));
             float a = host.a.gain, b = host.b.gain;
             assertTrue(a >= 0 && b >= 0 && a + b <= 1.000001);
-            double angle = MixRules.fadePosition(ms / 8000.0, true) * Math.PI / 2;
+            double angle = MixRules.fadePosition(ms / 24000.0, true) * Math.PI / 2;
             assertEquals(angle, Math.atan2(b, a), .00001);
         }
     }
@@ -251,20 +321,20 @@ public class ControllerTest {
         assertEquals(1, host.start(0));
         BlendProcessor.Bus a = BlendProcessor.forRenderer(host.a), b = BlendProcessor.forRenderer(host.b);
         host.tick(0);
-        host.tick(3_100_000);
-        host.tick(4_000_000);
-        assertTrue(a.shape.hz > 0 && b.shape.hz > 0);
+        host.tick(10_100_000);
+        host.tick(12_000_000);
+        assertTrue(a.shape.filter.hz > 0 && b.shape.filter.hz > 0);
         assertNotNull(a.shape.loop);
         Settings.sweep = false;
-        host.tick(4_020_000);
-        assertEquals(0, a.shape.hz, 0);
-        assertEquals(0, b.shape.hz, 0);
+        host.tick(12_020_000);
+        assertEquals(0, a.shape.filter.hz, 0);
+        assertEquals(0, b.shape.filter.hz, 0);
         assertNotNull(a.shape.loop);
-        assertTrue(a.shape.bass < .5 && b.shape.bass > .5);
+        assertTrue(a.shape.filter.bass < .5 && b.shape.filter.bass > .5);
         assertEquals(.9375, b.speed / a.speed, .001);
         Settings.sweep = true;
-        host.tick(4_040_000);
-        assertTrue(a.shape.hz > 0 && b.shape.hz > 0);
+        host.tick(12_040_000);
+        assertTrue(a.shape.filter.hz > 0 && b.shape.filter.hz > 0);
     }
 
     @Test public void floatOutputUsesThePcmProcessorWithoutDoubleStretchingEitherDeck() {
@@ -278,7 +348,7 @@ public class ControllerTest {
                 assertEquals(1, pair.start(1));
                 assertTrue(pair.tick(0));
                 assertEquals(.9375, b.speed, .001);
-                assertTrue(pair.tick(3_100_000));
+                assertTrue(pair.tick(10_100_000));
                 assertTrue(MixStatus.current().details.ramp);
                 assertEquals(formatA == StereoBlend.PCM_FLOAT || formatB == StereoBlend.PCM_FLOAT,
                         MixStatus.current().floatTempo);
@@ -287,7 +357,7 @@ public class ControllerTest {
                 assertEquals(formatB == StereoBlend.PCM_FLOAT ? 1 : b.speed, pair.b.parameters.speed, 0);
                 assertNotNull(a.shape.loop);
                 assertNull(b.shape.loop);
-                assertTrue(pair.tick(8_000_000));
+                assertTrue(pair.tick(24_000_000));
                 assertEquals(1, a.speed, 0);
                 assertEquals(1, b.speed, 0);
                 assertEquals(1, pair.a.parameters.speed, 0);
@@ -310,7 +380,7 @@ public class ControllerTest {
         assertTrue(host.tick(40_000));
         assertTrue(MixStatus.current().floatTempo);
         assertEquals(.9375, b.speed, .001);
-        assertTrue(host.tick(3_100_000));
+        assertTrue(host.tick(10_100_000));
         assertEquals(1, host.b.parameters.speed, 0);
         assertEquals(.9375, b.speed / host.a.parameters.speed, .001);
         AutoMix.reset(host);
@@ -342,7 +412,7 @@ public class ControllerTest {
         a.encoding = b.encoding = StereoBlend.PCM_FLOAT;
         host.compose();
         assertEquals(1, host.start(1));
-        host.tick(3_100_000);
+        host.tick(10_100_000);
         assertNotNull(a.shape.loop);
         assertNotEquals(1, a.speed, .001);
         AutoMix.mode(host, 1);
@@ -371,7 +441,7 @@ public class ControllerTest {
         assertEquals(1, host.a.parameters.speed, 0);
         assertEquals(1, host.b.parameters.speed, 0);
         assertSame(StereoBlend.Shape.FLAT, BlendProcessor.forRenderer(host.b).shape);
-        assertFalse(host.tick(4_000_000));
+        assertFalse(host.tick(12_000_000));
     }
 
     @Test public void verboseReportFollowsTheLivePairAndMediaClock() {
@@ -384,24 +454,24 @@ public class ControllerTest {
         assertEquals(Stage.PREPARING, report.stage());
         assertEquals(0, host.start(-1));
         assertEquals(Stage.READY, report.stage());
-        assertEquals(172_000, report.details.startMs);
-        assertEquals(8000, report.details.durationMs);
+        assertEquals(156_000, report.details.startMs);
+        assertEquals(24_000, report.details.durationMs);
         assertEquals(225, report.details.cueMs);
-        assertEquals(2, report.details.loopBeats);
+        assertEquals(4, report.details.loopBeats);
         assertTrue(report.details.ramp);
         assertEquals(1, host.start(1));
         assertEquals(Stage.STARTING, report.stage());
-        assertTrue(host.tick(2_000_000));
+        assertTrue(host.tick(6_000_000));
         assertEquals(Stage.MIXING, report.stage());
         assertEquals(25, report.percent);
         host.paused = true;
-        assertTrue(host.tick(4_000_000));
+        assertTrue(host.tick(12_000_000));
         assertEquals(Stage.PAUSED, report.stage());
         assertEquals(25, report.percent);
         host.paused = false;
-        assertTrue(host.tick(6_000_000));
+        assertTrue(host.tick(18_000_000));
         assertEquals(75, report.percent);
-        assertTrue(host.tick(8_000_000));
+        assertTrue(host.tick(24_000_000));
         assertEquals(Stage.FINISHED, report.stage());
         assertEquals(100, report.percent);
         AutoMix.reset(host);
@@ -458,6 +528,70 @@ public class ControllerTest {
         host.tick(1_000_000);
         assertEquals(Stage.MIXING, MixStatus.current().stage());
         assertEquals(0, MixStatus.current().details.loopBeats);
-        assertEquals(12, MixStatus.current().percent);
+        assertEquals(4, MixStatus.current().percent);
+    }
+
+    @Test public void bothDecksUseOneTempoStageAndReportOnlyAudibleStems() {
+        for (StemMix.Mode mode : new StemMix.Mode[]{StemMix.Mode.VOCALS_FIRST, StemMix.Mode.BEAT_FIRST}) {
+            Host pair = new Host();
+            StemProcessingTest.Source model = new StemProcessingTest.Source();
+            Settings.separation = model;
+            Settings.stemMode = mode;
+            pair.a.processor.startForTest(new AudioProcessor.AudioFormat(48000, 2, 2));
+            pair.b.processor.startForTest(new AudioProcessor.AudioFormat(48000, 2, 4));
+            pair.compose();
+            assertEquals(1,pair.start(1));
+            assertTrue(pair.tick(0));
+            BlendProcessor.Bus a = BlendProcessor.forRenderer(pair.a);
+            BlendProcessor.Bus b = BlendProcessor.forRenderer(pair.b);
+            assertNotNull(a.stemDeck);
+            assertNotNull(b.stemDeck);
+            assertEquals(1f,pair.a.parameters.speed,0);
+            assertEquals(1f,pair.b.parameters.speed,0);
+            assertTrue(pair.tick(12_000_000));
+            assertEquals(MixStatus.Stems.WAIT,MixStatus.current().stems);
+            assertEquals(mode == StemMix.Mode.BEAT_FIRST,MixStatus.current().skipLoop);
+            assertEquals(.9375, b.speed / a.speed, .001);
+            assertEquals(1f,pair.a.parameters.speed,0);
+            ByteBuffer shortPcm = ByteBuffer.allocateDirect(960 * 4).order(ByteOrder.nativeOrder());
+            ByteBuffer longPcm = ByteBuffer.allocateDirect(960 * 8).order(ByteOrder.nativeOrder());
+            for (int i = 0; i < 960; i++) {
+                shortPcm.putShort((short) 12288).putShort((short) 4096);
+                longPcm.putFloat(.375f).putFloat(.125f);
+            }
+            int first = 0, second = 0;
+            float left = 0, right = 0;
+            for (int i = 0; i < 495; i++) {
+                shortPcm.rewind();
+                longPcm.rewind();
+                pair.a.processor.queueInput(shortPcm);
+                pair.b.processor.queueInput(longPcm);
+                ByteBuffer ints = pair.a.processor.getOutput();
+                ByteBuffer floats = pair.b.processor.getOutput();
+                first += ints.remaining() / 4;
+                second += floats.remaining() / 8;
+                if (ints.hasRemaining()) left = ints.getShort() / 32768f;
+                if (floats.hasRemaining()) right = floats.getFloat();
+            }
+            assertTrue(model.calls >= 2);
+            assertTrue(pair.tick(12_250_000));
+            assertEquals(mode == StemMix.Mode.VOCALS_FIRST ? MixStatus.Stems.VOCALS :
+                    MixStatus.Stems.BEAT, MixStatus.current().stems);
+            assertEquals(mode == StemMix.Mode.BEAT_FIRST ? .25 : .125, left, .004);
+            assertEquals(mode == StemMix.Mode.BEAT_FIRST ? .125 : .25, right, .004);
+            assertTrue(first < second);
+            model.manual = true;
+            pair.tick(12_520_000);
+            assertEquals(MixStatus.Stems.MANUAL,MixStatus.current().stems);
+            pair.a.processor.endForTest();
+            pair.b.processor.endForTest();
+            while (!pair.a.processor.isEnded()) first += pair.a.processor.getOutput().remaining()/4;
+            while (!pair.b.processor.isEnded()) second += pair.b.processor.getOutput().remaining()/8;
+            assertEquals(495*960 / a.speed, first, 2);
+            assertEquals(495*960 / b.speed, second, 2);
+            AutoMix.reset(pair);
+            assertNull(a.stemDeck);
+            assertNull(b.stemDeck);
+        }
     }
 }

@@ -7,7 +7,7 @@ android {
 }
 
 dependencies {
-    implementation(project(":automix-core"))
+    implementation(libs.automix.core)
     compileOnly(project(":extensions:applemusic:shared:library"))
     testImplementation(project(":extensions:applemusic:shared:library"))
     compileOnly(project(":extensions:applemusic:automix:stub"))

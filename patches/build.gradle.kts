@@ -21,6 +21,10 @@ val singRuntimeAar = configurations.create("singRuntimeAar") {
     isCanBeConsumed = false
     isTransitive = false
 }
+val autoMixNotices = configurations.create("autoMixNotices") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
 val kuromojiNotices = configurations.create("kuromojiNotices") {
     isCanBeConsumed = false
     isTransitive = false
@@ -30,6 +34,7 @@ dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
     testImplementation(libs.junit)
+    add(autoMixNotices.name, libs.automix.core)
     add(kuromojiNotices.name, libs.kuromoji.ipadic)
 
     val onnxRuntime = libs.onnxruntime.android.get()
@@ -56,9 +61,10 @@ sourceSets["main"].resources.srcDir(kuromojiNoticeResources)
 
 // The patcher's own classpath also contains LICENSE and NOTICE at its root.
 tasks.processResources {
-    from(rootProject.file("automix-core/LICENSE")) {
-        into("licenses")
-        rename { "Discs-MIT.txt" }
+    from(autoMixNotices.elements.map { zipTree(it.single().asFile) }) {
+        include("META-INF/LICENSE-automix-core.txt")
+        eachFile { path = "licenses/Discs-MIT.txt" }
+        includeEmptyDirs = false
     }
     from(rootProject.files("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
         into("licenses")

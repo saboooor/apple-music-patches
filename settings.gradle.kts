@@ -20,4 +20,16 @@ plugins {
     id("app.morphe.patches") version "2.1.0-dev.1"
 }
 
-include(":automix-core")
+// Build the same standalone Java library in both players. A checkout override is useful
+// when testing an unpublished change across projects.
+val localAutoMix = providers.gradleProperty("autoMixCoreDir").orNull
+if (localAutoMix != null) {
+    includeBuild(localAutoMix)
+} else {
+    sourceControl {
+        gitRepository(uri("https://github.com/saboooor/automix-core.git")) {
+            producesModule("ca.saboor:automix-core")
+            producesModule("ca.saboor:automix-mdx")
+        }
+    }
+}

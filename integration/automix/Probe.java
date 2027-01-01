@@ -87,11 +87,15 @@ public class Probe extends Instrumentation {
         plan =
                 method(type(EXT + "Planner"), "choose", track, track, boolean.class)
                         .invoke(null, track(120, true), track(128, false), false);
-        ok(plan != null && ((Long) get(plan, "durationMs")) == 8000L, "8 second transition");
-        cue = method(plan.getClass(), "buffered", long.class).invoke(plan, 12000L);
+        ok(plan != null && ((Long) get(plan, "durationMs")) == 24_000L, "24 second transition");
+        cue = method(plan.getClass(), "buffered", long.class).invoke(plan, 32_000L);
         ok(Math.abs((Double) get(cue, "speed") - .9375) < .001, "120 to 128 BPM");
         beatLoop = get(cue, "loop");
-        ok(beatLoop != null && (Integer) get(beatLoop, "beats") == 2, "two-beat loop on a clean match");
+        ok(beatLoop != null && (Integer) get(beatLoop, "beats") == 4, "four-beat loop on a clean match");
+        ok((Long) get(beatLoop, "captureAtMs") == 10_000L, "four-beat loop starts before the handoff");
+        Object later = get(plan, "shorter");
+        ok((Long) get(later, "durationMs") == 16_000L && (Long) get(later, "startMs") == 164_000L,
+                "shorter overlap lands on the next available bar");
         Class<?> control =
                 Class.forName(APP + "playback.player.PlayerAudioFadeControl", false, loader);
         Class<?> host = type(EXT + "AutoMix$Host");
@@ -509,7 +513,7 @@ public class Probe extends Instrumentation {
     void readyPreview() throws Exception {
         openSettings();
         AccessibilityNodeInfo window = getUiAutomation().getRootInActiveWindow();
-        for (String text : new String[]{"Ready", "8.0 s", "2-beat loop", "2:52", "0:00.225", "Bass swap"}) {
+        for (String text : new String[]{"Ready", "24.0 s", "4-beat loop", "2:36", "0:00.225", "Bass swap"}) {
             ok(window != null && !window.findAccessibilityNodeInfosByText(text).isEmpty(), "ready detail " + text);
         }
         try (java.io.FileOutputStream output = new java.io.FileOutputStream(
@@ -565,7 +569,7 @@ public class Probe extends Instrumentation {
                                 seekPosition = (Long) a[0];
                                 return a[0];
                             }
-                            if (m.getName().equals("getBufferedPositionUs")) return 15_000_000L;
+                            if (m.getName().equals("getBufferedPositionUs")) return 35_000_000L;
                             return dummy(m.getReturnType());
                         });
         Object source =
@@ -744,32 +748,46 @@ public class Probe extends Instrumentation {
         method(host, "setComposerTransition", item, item).invoke(ctrl, songs[0], songs[1]);
         Method act = host.getMethod("maybeStartCrossFading", holder, holder, long.class);
         repeat[0] = 1;
-        ok(!(Boolean) act.invoke(ctrl, out, in, 171_975_000L), "host excludes repeat one");
+        ok(!(Boolean) act.invoke(ctrl, out, in, 155_975_000L), "host excludes repeat one");
         status("INELIGIBLE");
         repeat[0] = 0;
         ok(
-                !(Boolean) act.invoke(ctrl, out, in, 171_985_000L),
+                !(Boolean) act.invoke(ctrl, out, in, 155_985_000L),
                 "controller waits for outgoing downbeat");
         status("READY");
         if (!lossless) readyPreview();
-        ok((Boolean) act.invoke(ctrl, out, in, 172_010_000L), "host enters AutoMix");
+        ok((Boolean) act.invoke(ctrl, out, in, 156_010_000L), "host enters AutoMix");
         status("STARTING");
         ok(seekPosition == 225_000L, "buffered intro cue");
         host.getMethod("prepareForCrossFade", holder, holder).invoke(ctrl, out, in);
         Method fade = host.getMethod("doCrossFade", holder, holder, long.class);
         Method find = method(type(EXT + "BlendProcessor"), "forRenderer", type(EX + "Renderer"));
-        for (int elapsed = 0; elapsed <= 8000; elapsed += 20) {
-            now = 172_000_000L + elapsed * 1000L;
+        for (int elapsed = 0; elapsed <= 24_000; elapsed += 20) {
+            now = 156_000_000L + elapsed * 1000L;
             if (lossless) put(a, "currentPosition", now);
             fade.invoke(ctrl, out, in, now);
-            if (lossless && (elapsed == 0 || elapsed == 4000 || elapsed == 8000)) {
+            if (lossless && (elapsed == 0 || elapsed == 12_000 || elapsed == 24_000)) {
                 gains[0] = (Float) get(a, "pendingVolume");
                 gains[1] = (Float) get(b, "pendingVolume");
                 speeds[0] = (Float) get(find.invoke(null, a), "speed");
                 speeds[1] = (Float) get(find.invoke(null, b), "speed");
             }
             if (elapsed == 0) ok(Math.abs(speeds[1] - .9375f) < .001, "renderer time stretch");
-            if (elapsed == 4000) {
+            if (lossless && (elapsed == 9_600 || elapsed == 14_400)) {
+                Object outgoing = get(get(find.invoke(null, a), "shape"), "filter");
+                Object incoming = get(get(find.invoke(null, b), "shape"), "filter");
+                boolean before = elapsed < 12_000;
+                Object rhythm = before ? outgoing : incoming;
+                Object upper = before ? incoming : outgoing;
+                ok((Double) get(rhythm, "bass") == 1 && (Double) get(upper, "bass") == 0
+                                && (Double) get(upper, "hz") > 0 && (Boolean) get(upper, "incoming") == before,
+                        before ? "incoming mids over outgoing bass" : "outgoing mids over incoming bass");
+            }
+            if (lossless && elapsed == 10_000) {
+                Object selected = get(get(find.invoke(null, a), "shape"), "loop");
+                ok(selected != null && (Integer) get(selected, "beats") == 4, "four-beat loop on the live controller");
+            }
+            if (elapsed == 12_000) {
                 ok((Integer) get(status("MIXING"), "percent") == 50, "live status follows media time");
                 ok(
                         Math.abs(gains[0] - .5) < .002 && Math.abs(gains[1] - .5) < .002,

@@ -30,6 +30,10 @@ environment setup and authoritative upstream links.
   section between `PATCHES_START` and `PATCHES_END`; keep permanent developer
   documentation outside that section.
 
+## AutoMix
+
+Keep reusable AutoMix algorithms and tests in [AutoMix Core](https://github.com/saboooor/automix-core). The Android extension owns Apple Music integration, renderer timing, PCM format conversion, settings and UI. Test changes to the shared library in both consumers using `-PautoMixCoreDir=/path/to/automix-core`. See `DEVELOPMENT.md` for how the Git tag is pinned.
+
 ## Build and credentials
 
 - Use JDK 21, the checked-in Gradle wrapper, and Android SDK Platform 36.

@@ -45,14 +45,15 @@ import java.util.Properties;
 
 import javax.net.ssl.HttpsURLConnection;
 
+import ca.saboor.discs.audio.mix.VocalModel;
+
 import static app.voidhack.extension.applemusic.sing.SingModelFiles.MODEL_BYTES;
 import static app.voidhack.extension.applemusic.sing.SingModelFiles.MODEL_NAME;
 
 final class SingInference implements AutoCloseable {
     private static final String TAG = "VoidhackSing";
-    private static final String MODEL_URL = "https://huggingface.co/Francasio/sing-android-weights-db/resolve/"
-        + "988da1f91b7941690aefa892c44cb4ffe5af8f8c/" + MODEL_NAME;
-    private static final String MODEL_SHA256 = "e02220e80d8253f4c2209f8924298b2b686bbdf2868b788ff5500fb9bd94aadc";
+    private static final String MODEL_URL = VocalModel.URL;
+    private static final String MODEL_SHA256 = VocalModel.SHA256;
     private static final int MAX_REDIRECTS = 5;
     private static final long[] SHAPE = {1, 4, MdxSpectrum.BINS, MdxSpectrum.TIME_STEPS};
     private static final String CACHE_FILE_NAME = "backend-v1.properties";

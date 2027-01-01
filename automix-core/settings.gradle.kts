@@ -1,1 +1,0 @@
-rootProject.name = "automix-core"

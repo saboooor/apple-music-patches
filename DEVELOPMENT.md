@@ -85,10 +85,18 @@ that fallback has not been verified on a device.
 AutoMix uses the host player’s analysis objects, renderer clocks and two PCM processor chains.
 The AutoMix module keeps Apple and ExoPlayer signatures in a compile-only library.
 The patch validates references against the actual target app before installing the hooks.
-The [shared Java module](automix-core/) provides timing rules, beat loops, mix curves and the stereo centre filter for this patch and vc-addon-discs.
+[AutoMix Core](https://github.com/saboooor/automix-core) provides shared transition lengths, beat loops, mix curves, gain protection, bass handoff, filter sweep and stereo centre attenuation for both players.
+Keep reusable changes there. Android playback, buffer conversion, Apple Music analysis and UI belong in the extension.
+Gradle builds the tag pinned in `gradle/libs.versions.toml`. To develop across projects, pass `-PautoMixCoreDir=/absolute/path/to/automix-core` to `./scripts/gradle.sh`. After a library release, update the pin in each consumer and rebuild without the override.
 Keep its MIT notice when updating it. Both hosts apply loops to outgoing samples after time stretching.
 
-For 16-bit PCM the renderer clock controls Sonic. The buffer returned by
+The planner fits 8–64 beats to a 32-second limit and one third of each track. For overlaps longer than 16 beats it checks the grid throughout the window. Late preparation can select a shorter window on a later beat without moving the player until a buffered cue is ready. A late preload yields to Apple's own start deadline.
+
+Stem mixing is opt-in and uses the independent On-device vocal separation extension when present. Its `SingStemProvider` implements the shared `VocalSeparation` interface. The two decks use a single Sing model and backend worker. Sing loads the shared `automix-mdx` module and inlines constant model metadata from AutoMix Core. Only AutoMix packages the main mixer classes. Keep the two modules on the same tag and test both patches individually as well as together.
+
+A queued stereo decoder retains 7.5 seconds of source-rate PCM in `StemStream`. AutoMix arms it at an audio boundary after model preparation. Assign one `StemMix` per pair, apply the roles before stretching, and drive the pair from the renderer clock. Each output block uses the live effect depth to reduce competing filters. Manual vocal adjustments take priority. Queueing ends on reset or a seek, while end-of-stream drains in small packets. Test the ordinary and float output paths including the return to unchanged PCM.
+
+For ordinary 16-bit PCM the renderer clock controls Sonic. With stem buffering, both encodings use `FloatTempo` downstream of the queue to avoid draining it each time Sonic changes tempo. The buffer returned by
 `SVAudioRendererV2.createOutputBuffers` can retain Java’s big-endian default while the decoder
 writes native-order samples. Sonic only reads those samples during a tempo change. Read its input
 through a native-order short view to prevent a loud byte-swapped signal. Leave the caller’s

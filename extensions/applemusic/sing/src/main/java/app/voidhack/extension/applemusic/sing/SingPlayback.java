@@ -25,7 +25,7 @@ import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class SingPlayback {
     private static final String TAG = "VoidhackSing";
-    private static final int MODEL_RATE = 44_100;
+    private static final int MODEL_RATE = ca.saboor.discs.audio.mix.VocalModel.RATE;
     private static final int STEREO_CHANNELS = 2;
     private static final int MAX_CHANNELS = 24;
     private static final int PCM_16_BIT = 2;
@@ -94,6 +94,19 @@ public final class SingPlayback {
             mixZeroSinceElapsedMs = 0L;
         }
         mix = clamped;
+    }
+
+    static void executeStemTask(Runnable task) { WORKER.execute(task); }
+
+    static void separateStem(float[] pcm, float[] vocals) throws Exception {
+        SingInference model = inference;
+        if (model == null || mix != 0) throw new IllegalStateException("Manual vocal mix has priority");
+        if (MdxSignal.silent(pcm, vocals)) return;
+        model.refreshThreadMode();
+        long start = SystemClock.elapsedRealtime();
+        model.separate(pcm, vocals);
+        MdxSignal.suppressNoise(pcm, vocals);
+        model.recordWindowTime(SystemClock.elapsedRealtime() - start);
     }
 
     public static boolean isReady() {

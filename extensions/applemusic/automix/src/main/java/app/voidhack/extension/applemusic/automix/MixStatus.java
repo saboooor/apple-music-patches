@@ -9,6 +9,8 @@ import java.lang.ref.WeakReference;
  * The UI samples these values on the main thread. No views, titles or media are retained here.
  */
 final class MixStatus {
+    enum Stems { OFF, WAIT, DRY, MANUAL, VOCALS, BEAT }
+
     enum Stage {
         WAITING, AUTOMATIC, NO_NEXT, INELIGIBLE, SAME_SONG, ALBUM, ANALYZING,
         METADATA, CURRENT_BEAT, NEXT_BEAT, TEMPO, NO_CUE, PREPARING, READY,
@@ -51,6 +53,8 @@ final class MixStatus {
     volatile Details details;
     volatile int percent;
     volatile boolean floatTempo;
+    volatile boolean skipLoop;
+    volatile Stems stems = Stems.OFF;
 
     private MixStatus(AudioFadeControl control, Stage stage) {
         owner = new WeakReference<>(control);

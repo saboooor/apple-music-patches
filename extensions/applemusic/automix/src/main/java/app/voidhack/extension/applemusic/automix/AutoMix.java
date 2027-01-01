@@ -170,8 +170,10 @@ public final class AutoMix {
         try {
             if (!Settings.enabled || control.getCrossFadeState() != 0 || !s.host.ready.getBoolean(control)
                     || control.getCrossFadePhase() != FadePhase.IDLE) return false;
-            if (out.toPeriodTime(rendererUs) > s.plan.startMs * 1000 + 100_000 ||
-                    !s.matches(control, out, out.getNext())) return false;
+            Planner.Plan window = s.plan;
+            long now = out.toPeriodTime(rendererUs);
+            while (window != null && now >= window.startMs * 1000 + 100_000) window = window.shorter;
+            if (window == null || !s.matches(control, out, out.getNext())) return false;
             s.status.show(Stage.READY);
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -202,11 +204,38 @@ public final class AutoMix {
             Stage blocker = Mixer.tempoBlocker(lead);
             boolean stretch = blocker == null;
             Planner.Cue cue = s.plan.buffered(buffered, stretch);
+            // A long overlap may precede the first fully buffered period. Keep
+            // the original seek deadline and only switch to a later, verified bar.
+            Planner.Plan retry = null;
+            if (late >= 100_000 || cue == null) {
+                for (Planner.Plan next = s.plan.shorter; next != null; next = next.shorter) {
+                    long delay = now - next.startMs * 1000;
+                    if (delay >= 100_000) continue;
+                    Planner.Cue available = next.buffered(buffered, stretch);
+                    if (available == null) {
+                        if (delay < 0 && retry == null) retry = next;
+                        continue;
+                    }
+                    s.plan = next;
+                    s.status.cue(Stage.READY, next, available, stretch, true);
+                    cue = available;
+                    late = delay;
+                    break;
+                }
+            }
+            // With a long blend the first cue can precede the start of preloading.
+            // Give the next bar a chance, but never wait past Apple's own decision.
+            if ((cue == null || late >= 100_000) && retry != null && stretch && buffered >= 0
+                    && stockStart > 0 && now < stockStart - 100_000) {
+                s.plan = retry;
+                s.status.cue(Stage.READY, retry, retry.cues.get(0), true, true);
+                return WAIT;
+            }
             if (late < 0 && cue != null) {
                 if (!s.stockCueChecked && cue != s.plan.cues.get(0)) {
                     s.status.cue(Stage.READY, s.plan, cue, stretch, true);
                 }
-                s.stockCueChecked = true;
+                s.stockCueChecked = stockStart > 0 && now >= stockStart - 100_000;
                 return WAIT;
             }
             if (late >= 100_000 || cue == null) {

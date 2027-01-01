@@ -22,16 +22,16 @@ public class PlannerTest {
         Track out = track(120, 125, 0, 0.1, -1);
         Planner.Plan plan = Planner.choose(out, track(128, 224, 21, 0.8, -1), false);
         assertNotNull(plan);
-        assertEquals(8000, plan.durationMs);
+        assertEquals(24_000, plan.durationMs);
         assertEquals(125, plan.startMs % 2000);
         assertTrue(plan.startMs + plan.durationMs <= out.duration);
-        Planner.Cue cue = plan.buffered(15_000);
+        Planner.Cue cue = plan.buffered(30_000);
         assertNotNull(cue);
         assertEquals(224, cue.positionMs);
         assertNotNull(cue.loop);
-        assertEquals(2, cue.loop.beats);
-        assertEquals(3000, cue.loop.captureAtMs);
-        assertEquals(1000 * Math.sqrt(cue.speed), cue.loop.phraseMs, .001);
+        assertEquals(4, cue.loop.beats);
+        assertEquals(10_000, cue.loop.captureAtMs);
+        assertEquals(2000 * Math.sqrt(cue.speed), cue.loop.phraseMs, .001);
         assertEquals(0.9375, cue.speed, 0.001);
         assertNull(plan.buffered(1000));
     }
@@ -72,28 +72,53 @@ public class PlannerTest {
         assertEquals(4000, voices.durationMs);
         assertEquals(1, voices.centreRisk, 0);
         assertNull(voices.cues.get(0).loop);
-        assertEquals(8000, Planner.choose(lead, track(120, 0, 21, 0.1, -1), false).durationMs);
+        Planner.Plan compatible = Planner.choose(lead, track(120, 0, 21, 0.1, -1), false);
+        assertEquals(32_000, compatible.durationMs);
+        assertEquals(8, compatible.cues.get(0).loop.beats);
+        assertEquals(12_000, compatible.cues.get(0).loop.captureAtMs);
     }
 
     @Test public void longFadeChoicesRequireOptInAndActuallyBufferedIncomingAudio() {
         Track out = track(120, 0, 0, 0.2, 155_000);
         Track in = track(120, 0, 0, 0.2, 22_000);
         Planner.Plan plain = Planner.choose(out, in, false);
-        assertEquals(172_000, plain.startMs);
+        assertEquals(148_000, plain.startMs);
         assertTrue(plain.cues.get(0).positionMs <= 4_000);
         Planner.Plan extended = Planner.choose(out, in, true);
         assertTrue(extended.startMs >= 135_000 && extended.startMs + extended.durationMs <= 155_000);
-        assertTrue(extended.cues.get(0).positionMs >= 18_000);
-        assertEquals(0, extended.buffered(9_000).positionMs);
+        assertTrue(extended.cues.get(0).positionMs >= 12_000);
+        assertEquals(0, extended.buffered(extended.durationMs + 1_000).positionMs);
         assertEquals(extended.cues.get(0), extended.buffered(60_000));
-        assertNull(extended.buffered(7999));
+        assertNull(extended.buffered(extended.durationMs - 1));
+    }
+
+    @Test public void laterWindowsStayOnTheGridAndNeverExtendPastTheEnd() {
+        Planner.Plan plan = Planner.choose(track(120, 0, 0, .2, -1), track(120, 0, 0, .2, -1), false);
+        for (int ms : new int[]{32000, 24000, 16000, 12000, 8000, 6000, 4000}) {
+            assertNotNull(plan);
+            assertEquals(ms, plan.durationMs);
+            assertEquals(180_000 - ms, plan.startMs);
+            assertNotNull(plan.buffered(ms));
+            assertNull(plan.buffered(ms - 1));
+            plan = plan.shorter;
+        }
+        assertNull(plan);
+    }
+
+    @Test public void aBreakOutsideTheOpeningBarPreventsALongDriftingMix() {
+        Track out = track(120, 0, 0, .2, -1);
+        // The last ten seconds have a grid discontinuity beyond the first 12 observed intervals.
+        for (int i = 340; i < out.beats.length; i++) out.beats[i] += 140;
+        Planner.Plan result = Planner.choose(out, track(120, 0, 0, .2, -1), false);
+        assertNotNull(result);
+        assertTrue(result.durationMs <= 8_000);
     }
 
     @Test public void gainIsBoundedAndMissingMeasurementsDoNotBoost() {
         Track a = track(120, 0, -1, 0, -1);
         for (double db : new double[]{ Double.NaN, -30, -2 }) {
             Track b = new Track(a.duration, a.beats, a.bars, a.beatMs, 0.75, 0.2, db, -1, -1, null);
-            Planner.Cue entry = Planner.choose(a, b, false).buffered(12_000);
+            Planner.Cue entry = Planner.choose(a, b, false).buffered(40_000);
             assertEquals(db == -2 ? 0.5 : 1, entry.gain, 0.00001);
         }
     }
@@ -119,8 +144,8 @@ public class PlannerTest {
         Planner.Plan plan = Planner.choose(track(120, 0, 0, 0.2, 155_000),
                 track(120, 0, 0, 0.2, 22_000), true);
         MixStatus.Details preview = new MixStatus.Details(plan, plan.cues.get(0), true, true, false);
-        MixStatus.Details actual = new MixStatus.Details(plan, plan.buffered(9_000), false, false, true);
-        assertTrue(preview.cueMs >= 18_000);
+        MixStatus.Details actual = new MixStatus.Details(plan, plan.buffered(plan.durationMs + 1_000), false, false, true);
+        assertTrue(preview.cueMs >= 12_000);
         assertEquals(0, actual.cueMs);
         assertFalse(actual.ramp);
         assertFalse(actual.stereo);

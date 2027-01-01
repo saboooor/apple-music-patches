@@ -11,7 +11,10 @@ import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -20,6 +23,8 @@ import android.util.Log;
 
 import app.voidhack.extension.applemusic.settings.PatchSettings;
 import app.voidhack.extension.applemusic.settings.SettingsSection;
+import app.voidhack.extension.applemusic.shared.VocalSeparation;
+import ca.saboor.discs.audio.mix.StemMix;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -38,6 +43,8 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
     static volatile boolean beatLoops = true;
     static volatile boolean sweep = true;
     static volatile boolean verbose;
+    static volatile StemMix.Mode stemMode = StemMix.Mode.OFF;
+    static volatile VocalSeparation separation;
     private static StatusOverlay overlay;
 
     private Settings() {}
@@ -58,11 +65,35 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
             beatLoops = prefs.getBoolean("beatLoops", true);
             sweep = prefs.getBoolean("sweep", true);
             verbose = prefs.getBoolean("verbose", false);
+            separation = VocalSeparation.find();
+            if (separation != null) stemMode = StemMix.Mode.parse(prefs.getString("stemMode", null));
+            if (enabled && stemMode != StemMix.Mode.OFF && separation.installed(application))
+                prepareStems(application, false);
             application.registerActivityLifecycleCallbacks(new Settings());
         } catch (RuntimeException failure) {
             enabled = false;
             Log.w(TAG, "Could not initialize AutoMix settings", failure);
         }
+    }
+
+    static boolean canUseStems() {
+        VocalSeparation provider = separation;
+        return enabled && stemMode != StemMix.Mode.OFF && provider != null && provider.ready() && !provider.manual();
+    }
+
+    private static void prepareStems(Context context, boolean notify) {
+        Context app = context.getApplicationContext();
+        if (separation.ready()) return;
+        separation.prepare(app, error -> {
+            if (!notify) return;
+            Toast.makeText(app, PatchSettings.label(app, error == null ?
+                    "automix_stems_ready" : "automix_stems_error"), Toast.LENGTH_LONG).show();
+        });
+    }
+
+    static String stemLabel(Context context, StemMix.Mode mode) {
+        return PatchSettings.label(context, mode == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals" :
+                mode == StemMix.Mode.BEAT_FIRST ? "automix_stems_beat" : "automix_stems_off");
     }
 
     private static Constructor<?> actionConstructor(Class<?> action) throws NoSuchMethodException {
@@ -147,6 +178,68 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
         return toggle;
     }
 
+    private static RadioGroup stemOptions(LinearLayout list, StemMix.Mode[] selected, int accent, int textColor) {
+        Context context = list.getContext();
+        TextView title = new TextView(context);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextSize(16);
+        title.setTextColor(textColor);
+        title.setText(PatchSettings.label(context, "automix_stems_title"));
+        title.setPadding(0, dp(context, 8), 0, dp(context, 4));
+        list.addView(title);
+        TextView note = new TextView(context);
+        note.setTextSize(14);
+        note.setTextColor(textColor);
+        note.setAlpha(0.70f);
+        note.setPadding(0, 0, 0, dp(context, 12));
+        RadioGroup options = new RadioGroup(context);
+        if (separation == null) {
+            note.setText(PatchSettings.label(context, "automix_stems_missing"));
+        } else {
+            boolean installed = separation.installed(context);
+            Runnable describe = () -> {
+                String detail = selected[0] == StemMix.Mode.VOCALS_FIRST ? "automix_stems_vocals_summary" :
+                        selected[0] == StemMix.Mode.BEAT_FIRST ? "automix_stems_beat_summary" : "automix_stems_summary";
+                note.setText(PatchSettings.label(context, detail));
+                if (selected[0] != StemMix.Mode.OFF) note.append(" " + PatchSettings.label(context, "automix_stems_limits"));
+                if (!installed) note.append(" " + PatchSettings.label(context, "automix_stems_download"));
+            };
+            options.setOrientation(LinearLayout.HORIZONTAL);
+            int width = 0;
+            for (StemMix.Mode mode : StemMix.Mode.values()) {
+                RadioButton item = new RadioButton(context);
+                item.setId(View.generateViewId());
+                item.setText(stemLabel(context, mode));
+                item.setTextSize(14);
+                item.setPaddingRelative(dp(context, 1), 0, dp(context, 8), 0);
+                item.setMinHeight(dp(context, 48));
+                item.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                        new int[]{accent, 0xff999999}));
+                item.setTag(mode);
+                item.setEnabled(enabled);
+                options.addView(item);
+                if (mode == selected[0]) options.check(item.getId());
+                item.measure(0, 0);
+                width += item.getMeasuredWidth();
+            }
+            final int required = width;
+            options.addOnLayoutChangeListener((view, x, y, r, b, ox, oy, or, ob) -> {
+                int direction = r - x >= required ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL;
+                if (options.getOrientation() != direction) options.setOrientation(direction);
+            });
+            options.setOnCheckedChangeListener((group, id) -> {
+                View choice = group.findViewById(id);
+                if (choice == null) return;
+                selected[0] = (StemMix.Mode) choice.getTag();
+                describe.run();
+            });
+            list.addView(options, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            describe.run();
+        }
+        list.addView(note);
+        return options;
+    }
+
     private static void open(Activity activity) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
@@ -184,6 +277,8 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                 extended, accent);
         Switch vocals = option(list, PatchSettings.label(activity, "automix_vocals"), PatchSettings.label(activity, "automix_vocals_summary"),
                 duck, accent);
+        StemMix.Mode[] selected = {stemMode};
+        RadioGroup stems = stemOptions(list, selected, accent, vocals.getCurrentTextColor());
         status.setEnabled(enabled);
         status.setOnCheckedChangeListener((button, value) -> refresh.run());
         filters.setEnabled(enabled);
@@ -198,6 +293,7 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
             beats.setEnabled(value);
             skip.setEnabled(value);
             vocals.setEnabled(value);
+            for (int i = 0; i < stems.getChildCount(); i++) stems.getChildAt(i).setEnabled(value);
         });
         ScrollView scroll = new ScrollView(context);
         scroll.addView(list);
@@ -210,9 +306,13 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                     sweep = filters.isChecked();
                     extended = skip.isChecked();
                     duck = vocals.isChecked();
+                    stemMode = selected[0];
                     prefs.edit().putBoolean("enabled", enabled).putBoolean("extended", extended)
                             .putBoolean("duck", duck).putBoolean("beatLoops", beatLoops)
+                            .putString("stemMode", stemMode.name())
                             .putBoolean("sweep", sweep).putBoolean("verbose", verbose).apply();
+                    if (enabled && stemMode != StemMix.Mode.OFF && separation != null)
+                        prepareStems(activity, true);
                     refreshOverlay(current.get());
                 }).create();
         dialog.setOnDismissListener(d -> preview.removeCallbacks(refresh));
