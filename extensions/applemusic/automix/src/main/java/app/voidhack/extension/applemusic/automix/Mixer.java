@@ -77,6 +77,13 @@ final class Mixer {
     private final double middle;
     private long lastLevel = -LEVEL_INTERVAL_US, lastTempo = -TEMPO_INTERVAL_US;
     private FadePhase phase = FadePhase.FADE_OUT;
+    private MixStatus status;
+
+    void reportTo(MixStatus report) {
+        status = report;
+        report.cue(MixStatus.Stage.MIXING, plan, cue, lead.canStretch() && follow.canStretch(),
+                lead.bus != null && follow.bus != null);
+    }
 
     Mixer(Planner.Plan plan, Planner.Cue cue, Renderer out, Renderer in) {
         if (out == in) throw new IllegalStateException("Crossfade requires two renderers");
@@ -96,6 +103,10 @@ final class Mixer {
         boolean done = elapsed >= duration || lead.renderer.isEnded();
         if (!done && elapsed - lastLevel < LEVEL_INTERVAL_US) return phase;
         lastLevel = elapsed;
+        if (status != null) {
+            status.percent = done ? 100 : (int) (elapsed * 100 / duration);
+            status.show(done ? MixStatus.Stage.FINISHED : MixStatus.Stage.MIXING);
+        }
         double t = done ? 1 : (double) elapsed / duration;
         double angle = Math.PI * 0.5 * MixRules.fadePosition(t, true);
         double gain = cue.gain + (1 - cue.gain) * MixRules.ease((t - 0.55) / 0.45);

@@ -97,4 +97,35 @@ public class PlannerTest {
             assertEquals(db == -2 ? 0.5 : 1, entry.gain, 0.00001);
         }
     }
+
+    @Test public void reportDistinguishesTheUnstableSideFromARejectedWindow() {
+        Track stable = track(120, 0, 0, 0, -1);
+        Track irregular = track(120, 0, 0, 0, -1);
+        for (int i = 0; i < irregular.beats.length; i += 2) irregular.beats[i] += 180;
+        Planner.Search search = new Planner.Search();
+        assertNull(Planner.choose(irregular, stable, false, search));
+        assertEquals(MixStatus.Stage.CURRENT_BEAT, search.reason());
+        search = new Planner.Search();
+        assertNull(Planner.choose(stable, irregular, false, search));
+        assertEquals(MixStatus.Stage.NEXT_BEAT, search.reason());
+        Track quiet = new Track(stable.duration, stable.beats, stable.bars, stable.beatMs,
+                0, 0, -70, 0, -1, null);
+        search = new Planner.Search();
+        assertNull(Planner.choose(stable, quiet, false, search));
+        assertEquals(MixStatus.Stage.NO_CUE, search.reason());
+    }
+
+    @Test public void readyPreviewGivesWayToTheBufferedCueAndActualEffects() {
+        Planner.Plan plan = Planner.choose(track(120, 0, 0, 0.2, 155_000),
+                track(120, 0, 0, 0.2, 22_000), true);
+        MixStatus.Details preview = new MixStatus.Details(plan, plan.cues.get(0), true, true, false);
+        MixStatus.Details actual = new MixStatus.Details(plan, plan.buffered(9_000), false, false, true);
+        assertTrue(preview.cueMs >= 18_000);
+        assertEquals(0, actual.cueMs);
+        assertFalse(actual.ramp);
+        assertFalse(actual.stereo);
+        assertFalse(actual.duck);
+        assertEquals(0, actual.loopBeats);
+        assertEquals(preview.startMs, actual.startMs);
+    }
 }

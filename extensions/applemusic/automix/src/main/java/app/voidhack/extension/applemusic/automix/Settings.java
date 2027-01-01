@@ -9,6 +9,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -35,6 +36,8 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
     static volatile boolean extended = false;
     static volatile boolean duck = true;
     static volatile boolean beatLoops = true;
+    static volatile boolean verbose;
+    private static StatusOverlay overlay;
 
     private Settings() {}
 
@@ -52,6 +55,7 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
             extended = prefs.getBoolean("extended", false);
             duck = prefs.getBoolean("duck", true);
             beatLoops = prefs.getBoolean("beatLoops", true);
+            verbose = prefs.getBoolean("verbose", false);
             application.registerActivityLifecycleCallbacks(new Settings());
         } catch (RuntimeException failure) {
             enabled = false;
@@ -112,7 +116,7 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
         }
     }
 
-    private static int dp(Context context, int n) {
+    static int dp(Context context, int n) {
         return Math.round(context.getResources().getDisplayMetrics().density * n);
     }
 
@@ -154,14 +158,36 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                 enabled, accent);
         Switch beats = option(list, PatchSettings.label(activity, "automix_loops"),
                 PatchSettings.label(activity, "automix_loops_summary"), beatLoops, accent);
+        Switch status = option(list, PatchSettings.label(activity, "automix_verbose"),
+                PatchSettings.label(activity, "automix_verbose_summary"), verbose, accent);
+        StatusText preview = new StatusText(context);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(context, 12);
+        list.addView(preview, params);
+        Runnable refresh = new Runnable() {
+            @Override public void run() {
+                preview.removeCallbacks(this);
+                boolean show = master.isChecked() && status.isChecked();
+                preview.setVisibility(show ? View.VISIBLE : View.GONE);
+                if (show) {
+                    preview.update(StatusText.Format.FULL);
+                    preview.postDelayed(this, 250);
+                }
+            }
+        };
         Switch skip = option(list, PatchSettings.label(activity, "automix_skips"), PatchSettings.label(activity, "automix_skips_summary"),
                 extended, accent);
         Switch vocals = option(list, PatchSettings.label(activity, "automix_vocals"), PatchSettings.label(activity, "automix_vocals_summary"),
                 duck, accent);
+        status.setEnabled(enabled);
+        status.setOnCheckedChangeListener((button, value) -> refresh.run());
         beats.setEnabled(enabled);
         skip.setEnabled(enabled);
         vocals.setEnabled(enabled);
         master.setOnCheckedChangeListener((button, value) -> {
+            status.setEnabled(value);
+            refresh.run();
             beats.setEnabled(value);
             skip.setEnabled(value);
             vocals.setEnabled(value);
@@ -172,20 +198,40 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (d, which) -> {
                     enabled = master.isChecked();
+                    verbose = status.isChecked();
                     beatLoops = beats.isChecked();
                     extended = skip.isChecked();
                     duck = vocals.isChecked();
                     prefs.edit().putBoolean("enabled", enabled).putBoolean("extended", extended)
-                            .putBoolean("duck", duck).putBoolean("beatLoops", beatLoops).apply();
+                            .putBoolean("duck", duck).putBoolean("beatLoops", beatLoops)
+                            .putBoolean("verbose", verbose).apply();
+                    refreshOverlay(current.get());
                 }).create();
+        dialog.setOnDismissListener(d -> preview.removeCallbacks(refresh));
+        preview.setVisibility(View.GONE);
         dialog.show();
+        refresh.run();
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
     }
 
-    @Override public void onActivityResumed(Activity activity) { current = new WeakReference<>(activity); }
+    private static void refreshOverlay(Activity activity) {
+        if (overlay != null) overlay.close();
+        overlay = null;
+        if (activity == null || !enabled || !verbose) return;
+        overlay = new StatusOverlay(activity);
+        overlay.run();
+    }
+
+    @Override public void onActivityResumed(Activity activity) {
+        current = new WeakReference<>(activity);
+        refreshOverlay(activity);
+    }
     @Override public void onActivityPaused(Activity activity) {
-        if (current.get() == activity) current.clear();
+        if (current.get() == activity) {
+            current.clear();
+            refreshOverlay(null);
+        }
     }
     @Override public void onActivityCreated(Activity activity, Bundle state) {}
     @Override public void onActivityStarted(Activity activity) {}

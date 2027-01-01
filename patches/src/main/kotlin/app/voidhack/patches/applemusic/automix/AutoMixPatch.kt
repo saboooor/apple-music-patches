@@ -12,6 +12,7 @@ import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.thirdPartyLicensesPatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -64,6 +65,18 @@ private fun BytecodePatchContext.installPlayback() {
         check(host.fields.any { it.name == field }) { "Missing fade control field $field" }
     }
     player("getPlayerMediaItemFromPeriodHolder", ITEM, HOLDER)
+    // Observe the original eligibility decision, including album and repeat exclusions.
+    // Leave the result register and the branch that consumes it unchanged.
+    val attempt = player("maybeStartCrossFading", "Z", HOLDER, HOLDER, "J")
+    val gate = attempt.instructions.withIndex().single { (_, instruction) ->
+        val ref = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass == PLAYER && ref.name == "canFadeBetweenPeriods" && ref.returnType == "Z"
+    }
+    val result = attempt.instructions[gate.index + 1]
+    check(result.opcode == Opcode.MOVE_RESULT && checkNotNull(attempt.implementation).registerCount <= 16)
+    val allowed = (result as OneRegisterInstruction).registerA
+    attempt.addInstructions(gate.index + 2,
+        "invoke-static {p0, v$allowed}, $MIX->eligibility(${CONTROL}Z)V")
     player("setComposerTransition", "Z", ITEM, ITEM).addInstructions(0,
         "invoke-static/range {p0 .. p2}, $MIX->begin($CONTROL$ITEM$ITEM)V")
     player("prepareFeature", "Lcom/apple/android/music/renderer/javanative/Feature\$FeatureNativePtr;",
@@ -157,7 +170,7 @@ private fun BytecodePatchContext.installSettings() {
 @Suppress("unused")
 val autoMixPatch = appleMusicBytecodePatch(
     name = "AutoMix",
-    description = "Adds beat matching, optional beat loops, adaptive cues, bass swaps and vocal ducking to Automatic crossfade.",
+    description = "Adds beat matching, beat loops, adaptive cues, bass swaps and vocal ducking to Automatic crossfade. Verbose mode shows live transition status.",
     default = true,
 ) {
     category("Audio & Playback")

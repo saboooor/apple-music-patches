@@ -3,8 +3,8 @@
 Use an isolated emulator with the patched Apple Music client, English display language and default AutoMix preferences. The test uses synthetic PCM and two analysis objects at 120 and 128 BPM. It needs no songs or music account. It runs separately from the patch.
 
 - **Audio** checks two repeats and a return to live audio in the app’s 16-bit and floating-point stereo chains. Two ExoPlayer codec renderers then exercise their own default sinks. The test checks the tempo, outgoing loop, frame counts, disabled switch and return to normal speed. An offset on a test media period supplies the clock position.
-- **Settings** opens the AutoMix dialog from the shared patch settings and exercises the native Audio action directly, since it can be hidden while signed out. It checks Japanese resources, the patch list, license assets, saving and cancelling changes. It restores preferences and writes a screenshot to the app’s external cache.
-- **Playback** exercises the host’s feature preparation and fade controller with a controlled queue, clocks and renderer outputs. It simulates the completed analysis job, advances by 20 ms per step and checks gains, phase, tempo and reset.
+- **Settings** opens the AutoMix dialog from the shared patch settings and exercises the native Audio action directly, since it can be hidden while signed out. It checks Japanese resources, the patch list, license assets, saving and cancelling changes, and a live Verbose mode preview with the planned cues. It restores preferences and writes a screenshot to the app’s external cache.
+- **Playback** exercises the host’s feature preparation and fade controller with a controlled queue, clocks and renderer outputs. It simulates the completed analysis job, advances by 20 ms per step and checks gains, phase, tempo and reset. It checks the status on repeat-one exclusion, preparation, readiness, mix progress and reset.
 
 Build the unsigned test APK with JDK 21, Android platform 35, build tools 36.0.0 and the zip command. The example assumes the test client is already installed. Replace the emulator serial and keystore path with your test values. Sign the client and test APK with the same disposable test key.
 
@@ -17,4 +17,4 @@ adb -s emulator-5554 install -r build/probe.apk
 adb -s emulator-5554 shell am instrument -w ca.saboor.test.automix/.Probe
 ```
 
-A successful run prints 68 `PASS` lines and `FINISHED`. The test does not exercise catalog requests, license acquisition, real streaming, hardware output latency or listening quality. For the standard build and local unit tests, see the [project instructions](../../README.md#development).
+A successful run prints 88 `PASS` lines and `FINISHED`. The test does not exercise catalog requests, license acquisition, real streaming, hardware output latency or listening quality. For the standard build and local unit tests, see the [project instructions](../../README.md#development).

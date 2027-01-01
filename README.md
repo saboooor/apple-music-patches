@@ -49,10 +49,16 @@ AutoMix matches beats, swaps the bass between songs and eases the next track bac
 
 **Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.
 
+**Verbose mode** is off by default. Turn it on to see live status on the Now Playing artwork and above the mini-player. Lyrics and Queue show a shorter status above the track when there’s room. The settings dialog also shows a live preview.
+
+**Ready ✨** shows the planned overlap, loop length, effects and the times where the songs meet. Once the mix starts, the display follows the selected cue and shows progress. If Apple Music handles the transition, the status explains why.
+
+Select **Now Playing swipe gestures** separately to change tracks by swiping left or right on the mini-player or the track info at the top of Lyrics and Queue.
+
 <details>
 <summary>See the AutoMix settings</summary>
 <br>
-<img src=".github/assets/automix.png" alt="AutoMix switches for beat matching, beat looping, longer skips and softening overlapping vocals" width="310">
+<img src=".github/assets/automix.png" alt="AutoMix settings with Verbose mode showing a ready eight-second mix and a two-beat loop" width="310">
 </details>
 
 A locally signed APK may require a separate installation. Uninstalling Apple Music removes its local data and offline downloads. The [test notes](integration/automix/README.md) describe what has been verified with an emulator.

@@ -88,6 +88,12 @@ The patch validates references against the actual target app before installing t
 The [shared Java module](automix-core/) provides timing rules, beat loops, mix curves and the stereo centre filter for this patch and vc-addon-discs.
 Keep its MIT notice when updating it. Both hosts apply loops to outgoing samples after time stretching.
 
+Verbose mode reads a separate `MixStatus` for each track pair. Only publish readiness once the
+host has confirmed the pair. Update the report when buffering changes the cue or playback falls
+back to the host. Keep text formatting and view operations on the main thread. The status view
+uses the player coordinator’s overlay so it cannot intercept taps or swipes. Check the artwork,
+mini-player, Lyrics and Queue headers, then disable Verbose mode and check that the overlay disappears.
+
 AutoMix targets the five stable versions above. Use the original ARM64 XAPK with Morphe Desktop 2.9.0.
 With a built bundle and original installer in the working directory, run the following command.
 

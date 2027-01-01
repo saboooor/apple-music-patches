@@ -20,6 +20,9 @@ public class Probe extends Instrumentation {
     static final String AUDIO = "com.google.android.exoplayer2.audio.";
     static final String META = APP + "mediaapi.models.";
     ClassLoader loader;
+    Activity activity;
+    Object settingsAction;
+    boolean originalVerbose;
     StringBuilder checks = new StringBuilder();
 
     public void onCreate(Bundle args) {
@@ -215,6 +218,9 @@ public class Probe extends Instrumentation {
         ok("AutoMix を有効にする".equals(patchSettings
                 .getMethod("label", android.content.Context.class, String.class)
                 .invoke(null, context, "automix_enabled")), "Japanese AutoMix settings");
+        ok("詳細表示モード".equals(patchSettings
+                .getMethod("label", android.content.Context.class, String.class)
+                .invoke(null, context, "automix_verbose")), "Japanese verbose mode");
         Constructor<?> page = type(ext + "PatchSettings$Page")
                 .getDeclaredConstructor(Activity.class, String.class, List.class);
         page.setAccessible(true);
@@ -241,7 +247,7 @@ public class Probe extends Instrumentation {
         Intent intent =
                 new Intent().setClassName("com.apple.android.music", APP + "common.MainActivity");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Activity activity = startActivitySync(intent);
+        activity = startActivitySync(intent);
         waitForIdleSync();
         ok(activity != null, "MainActivity");
         forkSettings(activity);
@@ -251,7 +257,7 @@ public class Probe extends Instrumentation {
                         settings.getMethod("addRow", List.class)
                                 .invoke(null, Collections.emptyList());
         ok(rows.size() == 1 && "AutoMix".equals(get(rows.get(0), "b")), "native AutoMix row");
-        Object action = get(rows.get(0), "j");
+        Object action = settingsAction = get(rows.get(0), "j");
         Object unit = action.getClass().getMethod("invoke").invoke(action);
         ok(unit != null, "tap callback");
         waitForIdleSync();
@@ -260,17 +266,13 @@ public class Probe extends Instrumentation {
         ok(
                 root != null && !root.findAccessibilityNodeInfosByText("Enable AutoMix").isEmpty(),
                 "visible settings dialog");
-        getUiAutomation()
-                .takeScreenshot()
-                .compress(
-                        android.graphics.Bitmap.CompressFormat.PNG,
-                        100,
-                        new java.io.FileOutputStream(
-                                new java.io.File(
-                                        getTargetContext().getExternalCacheDir(),
-                                        "automix-screen.png")));
         android.content.SharedPreferences prefs =
                 getTargetContext().getSharedPreferences("ca.saboor.automix", 0);
+        originalVerbose = prefs.getBoolean("verbose", false);
+        click("Verbose mode");
+        click("Cancel");
+        ok(prefs.getBoolean("verbose", false) == originalVerbose, "cancel preserves verbose mode");
+        openSettings();
         boolean loops = prefs.getBoolean("beatLoops", true);
         click("Beat looping");
         click("Cancel");
@@ -300,6 +302,41 @@ public class Probe extends Instrumentation {
         click("Longer skips");
         click("OK");
         ok(!prefs.getBoolean("extended", true), "turn extended transitions off again");
+        if (!originalVerbose) toggleVerbose();
+        ok(prefs.getBoolean("verbose", false), "verbose mode saved");
+    }
+
+    void openSettings() throws Exception {
+        settingsAction.getClass().getMethod("invoke").invoke(settingsAction);
+        waitForIdleSync();
+        getUiAutomation().waitForIdle(320, 5000);
+    }
+
+    void toggleVerbose() throws Exception {
+        openSettings();
+        click("Verbose mode");
+        click("OK");
+    }
+
+    Object status(String expected) throws Exception {
+        Class<?> status = type(EXT + "MixStatus");
+        Object report = method(status, "current").invoke(null);
+        Object stage = method(status, "stage").invoke(report);
+        ok(expected.equals(stage.toString()), "AutoMix status " + expected + " (got " + stage + ")");
+        return report;
+    }
+
+    void readyPreview() throws Exception {
+        openSettings();
+        AccessibilityNodeInfo window = getUiAutomation().getRootInActiveWindow();
+        for (String text : new String[]{"Ready", "8.0 s", "2-beat loop", "2:52", "0:00.225", "Bass swap"}) {
+            ok(window != null && !window.findAccessibilityNodeInfosByText(text).isEmpty(), "ready detail " + text);
+        }
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(
+                new java.io.File(getTargetContext().getExternalCacheDir(), "automix-screen.png"))) {
+            getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
+        }
+        click("Cancel");
     }
 
     static final String EX = "com.google.android.exoplayer2.";
@@ -461,11 +498,14 @@ public class Probe extends Instrumentation {
                                             ? songs[i]
                                             : dummy(m.getReturnType()));
         }
+        int[] repeat = {0};
         Object media =
                 wrap(
                         player + "MediaPlayer",
                         (p, m, a) -> {
                             switch (m.getName()) {
+                                case "getRepeatMode":
+                                    return repeat[0];
                                 case "getQueueItemIndex":
                                     return (int) ((Long) a[0] - 11);
                                 case "getQueueItemAtIndex":
@@ -499,21 +539,30 @@ public class Probe extends Instrumentation {
         Class<?> ext = type(EXT + "AutoMix");
         Class<?> control = type(EX + "AudioFadeControl");
         ext.getMethod("begin", control, item, item).invoke(null, ctrl, songs[0], songs[1]);
+        status("ANALYZING");
         for (Object analysis : analyses) {
             Object built =
                     method(host, "prepareFeature", type(META + "AudioAnalysis"), long.class)
                             .invoke(ctrl, analysis, 180_000L);
             ok(built != null, "host prepares feature");
         }
+        status("PREPARING");
         put(ctrl, "transitionDataAvailable", true);
         put(ctrl, "isComputeTransitionJobExecuted", true);
         // A queued duplicate job runs after the host marks the original feature pair complete.
         method(host, "setComposerTransition", item, item).invoke(ctrl, songs[0], songs[1]);
         Method act = host.getMethod("maybeStartCrossFading", holder, holder, long.class);
+        repeat[0] = 1;
+        ok(!(Boolean) act.invoke(ctrl, out, in, 171_975_000L), "host excludes repeat one");
+        status("INELIGIBLE");
+        repeat[0] = 0;
         ok(
                 !(Boolean) act.invoke(ctrl, out, in, 171_985_000L),
                 "controller waits for outgoing downbeat");
+        status("READY");
+        readyPreview();
         ok((Boolean) act.invoke(ctrl, out, in, 172_010_000L), "host enters AutoMix");
+        status("STARTING");
         ok(seekPosition == 225_000L, "buffered intro cue");
         host.getMethod("prepareForCrossFade", holder, holder).invoke(ctrl, out, in);
         Method fade = host.getMethod("doCrossFade", holder, holder, long.class);
@@ -522,6 +571,7 @@ public class Probe extends Instrumentation {
             fade.invoke(ctrl, out, in, now);
             if (elapsed == 0) ok(Math.abs(speeds[1] - .9375f) < .001, "renderer time stretch");
             if (elapsed == 4000) {
+                ok((Integer) get(status("MIXING"), "percent") == 50, "live status follows media time");
                 ok(
                         Math.abs(gains[0] - .7071) < .002 && Math.abs(gains[1] - .7071) < .002,
                         "controller equal power midpoint");
@@ -532,8 +582,13 @@ public class Probe extends Instrumentation {
                 gains[0] == 0f && gains[1] == 1f && speeds[0] == 1f && speeds[1] == 1f,
                 "controller finishes and restores both speeds");
         ok(get(ctrl, "fadePhase").toString().equals("COMPLETED"), "end of overlap");
+        status("FINISHED");
         host.getMethod("reset").invoke(ctrl);
         ok(get(ctrl, "fadePhase").toString().equals("IDLE"), "reset");
+        status("WAITING");
+        if (!originalVerbose) toggleVerbose();
+        ok(getTargetContext().getSharedPreferences("ca.saboor.automix", 0)
+                .getBoolean("verbose", false) == originalVerbose, "restore verbose mode");
     }
 
     Object createRenderer() throws Exception {
