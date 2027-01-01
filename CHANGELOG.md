@@ -1,3 +1,9 @@
+## [1.18.0-dev.2](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.1...v1.18.0-dev.2) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* prevent loud static during AutoMix tempo changes and soften filter sweeps ([c555c88](https://github.com/saboooor/apple-music-patches/commit/c555c88ba829c2325a0a8d2badaa17475d734a0b))
+
 ## [1.18.0-dev.1](https://github.com/saboooor/apple-music-patches/compare/v1.17.0...v1.18.0-dev.1) (2027-01-01)
 
 ### ✨ New Features
