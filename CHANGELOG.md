@@ -1,3 +1,9 @@
+## [1.18.0-dev.4](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.3...v1.18.0-dev.4) (2027-01-01)
+
+### ✨ New Features
+
+* let AutoMix choose the vocal and fade beat loops over longer transitions ([e38b800](https://github.com/saboooor/apple-music-patches/commit/e38b80042afba449a9173a415907190a43beef18))
+
 ## [1.18.0-dev.3](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.2...v1.18.0-dev.3) (2027-01-01)
 
 ### ✨ New Features
