@@ -119,12 +119,12 @@ val vocalSeparationPatch = appleMusicBytecodePatch(
             apkFileType = appleMusicCompatibility.apkFileType,
             appIconColor = appleMusicCompatibility.appIconColor,
             targets = listOf(
-                AppTarget(version = "7.0.0", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1614)),
-                AppTarget(version = "7.0.1", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1622)),
-                AppTarget(version = "7.0.2", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1624)),
-                AppTarget(version = "7.0.3", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1626)),
+                AppTarget(version = "7.0.0", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1614), minSdk = 30),
+                AppTarget(version = "7.0.1", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1622), minSdk = 30),
+                AppTarget(version = "7.0.2", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1624), minSdk = 30),
+                AppTarget(version = "7.0.3", versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1626), minSdk = 30),
                 AppTarget(version = APPLE_MUSIC_710_BETA, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1629)),
-                AppTarget(version = APPLE_MUSIC_710, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1635)),
+                AppTarget(version = APPLE_MUSIC_710, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 1635), minSdk = 30),
             ),
         ),
     )
