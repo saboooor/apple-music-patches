@@ -7,8 +7,7 @@ the release process.
 
 - **Discuss new patches, features, and major changes first.** Before
   implementing a new patch, new feature, or large change to an existing feature,
-  open a thread in
-  [GitHub Discussions](https://github.com/Nich87/nich87-patches/discussions)
+  open an [issue](https://github.com/saboooor/apple-music-patches/issues)
   explaining the use case and your proposed design to get feedback first.
 - **Small changes do not need prior discussion.** Bug fixes and small
   improvements can be submitted directly as pull requests.

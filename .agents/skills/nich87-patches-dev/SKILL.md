@@ -1,9 +1,9 @@
 ---
 name: nich87-patches-dev
-description: Develop and validate patches in Nich87/nich87-patches, including its Morphe build environment, fingerprints, extensions and existing release workflow. Use only for this repository.
+description: Develop and validate patches in saboooor/apple-music-patches, including its Morphe build environment, fingerprints, extensions and existing release workflow. Use only for this repository.
 ---
 
-# Nich87 Patches development
+# Saboor Patches development
 
 Read the repository's `AGENTS.md` first and use `DEVELOPMENT.md` for setup
 details and authoritative upstream references. This skill supports this

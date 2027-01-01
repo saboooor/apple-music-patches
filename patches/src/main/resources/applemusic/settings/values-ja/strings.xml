@@ -39,7 +39,7 @@
     <string name="voidhack_settings_license_model">モデルのクレジット</string>
     <string name="voidhack_settings_license_error">同梱の文書を開けませんでした。</string>
     <string name="voidhack_settings_repository">リポジトリ</string>
-    <string name="voidhack_settings_profile">プロフィール</string>
+    <string name="voidhack_settings_upstream">フォーク元</string>
     <string name="voidhack_settings_link_error">GitHub のリンクを開けませんでした。</string>
     <string name="voidhack_settings_version_info">バージョン情報</string>
     <string name="voidhack_settings_applied_patches">適用済みパッチ</string>
@@ -67,4 +67,13 @@
     <string name="voidhack_settings_copy_failed">コピーできませんでした。ファイルに保存してください。</string>
     <string name="voidhack_settings_export_logs">ファイルに保存</string>
     <string name="voidhack_settings_exported_logs">ファイルを保存しました。</string>
+    <string name="voidhack_settings_automix_summary">自動クロスフェードのビートを同期します</string>
+    <string name="voidhack_settings_automix_enabled">AutoMix を有効にする</string>
+    <string name="voidhack_settings_automix_enabled_summary">クロスフェードを「自動」に設定すると、ビートに合わせて曲をつなぎます。</string>
+    <string name="voidhack_settings_automix_skips">イントロとアウトロのスキップ範囲を広げる</string>
+    <string name="voidhack_settings_automix_skips_summary">次の曲の先頭から最大1分間を調べ、長いフェードアウトの前に曲を切り替えます。</string>
+    <string name="voidhack_settings_automix_vocals">ボーカルの重なりを抑える</string>
+    <string name="voidhack_settings_automix_vocals_summary">ミックス中に中央で重なるボーカルの音量を下げます。</string>
+    <string name="voidhack_settings_automix_loops">ビートループ</string>
+    <string name="voidhack_settings_automix_loops_summary">低音を切り替えるときに、前の曲の1拍または2拍を繰り返します。</string>
 </resources>

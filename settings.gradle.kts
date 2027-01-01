@@ -1,4 +1,4 @@
-rootProject.name = "nich87-patches"
+rootProject.name = "apple-music-patches"
 
 pluginManagement {
     repositories {
@@ -19,3 +19,5 @@ pluginManagement {
 plugins {
     id("app.morphe.patches") version "2.1.0-dev.1"
 }
+
+include(":automix-core")

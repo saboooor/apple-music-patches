@@ -105,6 +105,7 @@ fabric.properties
 
 ### Gradle template
 .gradle
+.kotlin/
 **/build/
 !src/**/build/
 
@@ -122,6 +123,13 @@ gradle-app.setting
 
 # Potentially copyrighted test APK
 *.apk
+*.apkm
+*.xapk
+*.apks
+*.keystore
+*.jks
+*.p12
+*.mpp
 
 # Ignore vscode config
 .vscode/

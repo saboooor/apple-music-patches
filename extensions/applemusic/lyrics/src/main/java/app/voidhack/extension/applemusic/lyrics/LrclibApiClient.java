@@ -20,7 +20,7 @@ import java.util.Random;
 
 final class LrclibApiClient {
     static final String BASE_URL = "https://lrclib.net";
-    static final String USER_AGENT = "Nich87Patches-AppleMusic/1.0 (https://github.com/Nich87/nich87-patches)";
+    static final String USER_AGENT = "SaboorPatches-AppleMusic/1.0 (https://github.com/saboooor/apple-music-patches)";
     private static final int CONNECT_TIMEOUT_MS = 6000;
     private static final int READ_TIMEOUT_MS = 8000;
     private static final long MIN_REQUEST_INTERVAL_MS = 250L;

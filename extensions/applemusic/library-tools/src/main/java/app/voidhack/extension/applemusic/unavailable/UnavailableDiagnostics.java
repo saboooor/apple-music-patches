@@ -11,7 +11,7 @@ final class UnavailableDiagnostics {
     static String formatLogReport(String timestampUtc, String appInfo, String androidInfo, String locale,
                                   String action, UnavailableRepairService service, UnavailableModels.ScanResult scan,
                                   List<String> events, String diagnostic, Throwable error) {
-        StringBuilder out = new StringBuilder("Nich87 Patches - Unavailable Track Repair Diagnostic Log\n");
+        StringBuilder out = new StringBuilder("Saboor Patches - Unavailable Track Repair Diagnostic Log\n");
         out.append("timestamp=").append(timestampUtc).append('\n');
         out.append("app=").append(appInfo).append('\n');
         out.append("android=").append(androidInfo).append('\n');

@@ -105,7 +105,7 @@ internal val thirdPartyLicensesPatch = resourcePatch {
     dependsOn(appleMusicSettingsPatch)
 
     execute {
-        for (name in listOf("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
+        for (name in listOf("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "Discs-MIT.txt")) {
             val path = "licenses/$name"
             checkNotNull(SettingsCreated::class.java.getResourceAsStream("/$path")) {
                 "Missing bundled license document $path"

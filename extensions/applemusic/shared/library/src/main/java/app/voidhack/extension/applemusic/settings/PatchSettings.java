@@ -26,8 +26,9 @@ public final class PatchSettings {
     public static final String MINIMIZED_LEFT_TAB = "minimized_left_tab";
     public static final String SWIPE_TRACKS = "now_playing_swipe_tracks";
     public static final String SWIPE_UP = "now_playing_swipe_up";
-    private static final String TITLE = "Nich87 Patches";
-    private static final String PROFILE = "https://github.com/Nich87";
+    private static final String TITLE = "Saboor Patches";
+    private static final String REPOSITORY = "saboooor/apple-music-patches";
+    private static final String UPSTREAM = "https://github.com/Nich87/nich87-patches";
     private static WeakReference<Activity> owner = new WeakReference<>(null);
     private PatchSettings() {}
 
@@ -41,6 +42,7 @@ public final class PatchSettings {
     public static boolean lyrics() { return false; }
     public static boolean binaural() { return false; }
     public static boolean sing() { return false; }
+    public static boolean autoMix() { return false; }
     public static boolean backgroundPlayback() { return false; }
     public static boolean libraryTools() { return false; }
     public static boolean metadataRepair() { return false; }
@@ -59,7 +61,7 @@ public final class PatchSettings {
         Activity activity = reference.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return items;
         String lyricsTitle = lyrics() ? lyricsTitle(activity) : null;
-        List<LicenseDocument> licenses = LicenseDocument.forPatches(pronunciationLicense(), usbDacLicense(), sing());
+        List<LicenseDocument> licenses = LicenseDocument.forPatches(pronunciationLicense(), usbDacLicense(), sing(), autoMix());
         try {
             Object action = MusicReflection.action(() -> {
                 Activity current = reference.get();
@@ -130,6 +132,7 @@ public final class PatchSettings {
                 }));
             }
             addContributor("audio",activity,section -> {
+                if(autoMix()) contribute(section,"app.voidhack.extension.applemusic.automix.Settings");
                 if(binaural()) contribute(section,"app.voidhack.extension.applemusic.quality.BinauralSettings");
                 if(sing()) contribute(section,"app.voidhack.extension.applemusic.sing.SingSettings");
                 if(backgroundPlayback()) contribute(section,"app.voidhack.extension.applemusic.playback.BackgroundPlayback");
@@ -169,8 +172,8 @@ public final class PatchSettings {
         private void addAboutLinks(LinearLayout group) {
             Drawable mark = icon("github");
             mark.setTint(primary);
-            addActionRow(group,label(activity,"repository"),"Nich87/nich87-patches",mark,()->openLink(PROFILE+"/nich87-patches"));
-            addActionRow(group,label(activity,"profile"),"@Nich87",icon("nich87"),()->openLink(PROFILE));
+            addActionRow(group,label(activity,"repository"),REPOSITORY,mark,()->openLink("https://github.com/" + REPOSITORY));
+            addActionRow(group,label(activity,"upstream"),"Nich87 / nich87-patches",icon("nich87"),()->openLink(UPSTREAM));
         }
         private Drawable icon(String name) { int id=LibraryStrings.id(activity,"drawable","voidhack_settings_"+name); return activity.getDrawable(id).mutate(); }
         private void openLink(String url) { try { activity.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); } catch(ActivityNotFoundException|SecurityException e) { Toast.makeText(activity, label(activity, "link_error"), Toast.LENGTH_SHORT).show(); } }

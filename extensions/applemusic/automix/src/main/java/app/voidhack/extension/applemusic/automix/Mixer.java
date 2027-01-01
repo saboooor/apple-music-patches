@@ -1,0 +1,134 @@
+package app.voidhack.extension.applemusic.automix;
+
+import ca.saboor.discs.audio.mix.BeatLoop;
+import ca.saboor.discs.audio.mix.MixRules;
+import com.google.android.exoplayer2.AudioFadeControl.FadePhase;
+import com.google.android.exoplayer2.MediaPeriodHolder;
+import com.google.android.exoplayer2.PlaybackParameters;
+import com.google.android.exoplayer2.Renderer;
+import com.google.android.exoplayer2.util.MediaClock;
+
+/** Playback-thread state. Media time stops with the player during pauses and buffering. */
+final class Mixer {
+    private static final int SET_VOLUME = 2;
+    private static final long LEVEL_INTERVAL_US = 20_000;
+    private static final long TEMPO_INTERVAL_US = 200_000;
+
+    static boolean canStretch(Renderer output) {
+        MediaClock clock = output.getMediaClock();
+        PlaybackParameters parameters = clock == null ? null : clock.getPlaybackParameters();
+        BlendProcessor.Bus bus = BlendProcessor.forRenderer(output);
+        return parameters != null && parameters.speed == 1 &&
+                (bus == null || bus.encoding != StereoBlend.PCM_FLOAT);
+    }
+
+    private static final class Deck {
+        final Renderer renderer;
+        final MediaClock clock;
+        final PlaybackParameters initial;
+        final BlendProcessor.Bus bus;
+        private float lastSpeed;
+
+        Deck(Renderer renderer) {
+            this.renderer = renderer;
+            clock = renderer.getMediaClock();
+            initial = clock == null ? null : clock.getPlaybackParameters();
+            bus = BlendProcessor.forRenderer(renderer);
+            lastSpeed = initial == null ? 1 : initial.speed;
+        }
+
+        void volume(double level) throws Exception {
+            renderer.handleMessage(SET_VOLUME, (float) Math.max(0, Math.min(1, level)));
+        }
+
+        boolean canStretch() {
+            // In this player high-resolution float output bypasses the time stretcher.
+            return initial != null && initial.speed == 1 && (bus == null || bus.encoding != StereoBlend.PCM_FLOAT);
+        }
+
+        void tempo(double speed) {
+            if (initial == null) return;
+            float requested = (float) Math.max(0.92, Math.min(1.08, speed));
+            // The host can copy the previous clock's speed at the dominance switch.
+            if (Math.abs(requested - lastSpeed) < 0.001 && (requested != initial.speed || requested == lastSpeed)
+                    && Math.abs(clock.getPlaybackParameters().speed - requested) < 0.001) return;
+            clock.setPlaybackParameters(requested == initial.speed ? initial :
+                    new PlaybackParameters(requested, initial.pitch, initial.skipSilence));
+            lastSpeed = requested;
+        }
+
+        void restore() {
+            if (bus != null) bus.clear();
+            if (initial == null || initial.speed == lastSpeed) return;
+            try {
+                clock.setPlaybackParameters(initial);
+                lastSpeed = initial.speed;
+            } catch (RuntimeException | LinkageError ignored) {
+                // A skipped period can already be released.
+            }
+        }
+    }
+
+    private final Planner.Plan plan;
+    private final Planner.Cue cue;
+    private final Deck lead, follow;
+    private final double risk;
+    private final BeatLoop.Gate loop;
+    private final double middle;
+    private long lastLevel = -LEVEL_INTERVAL_US, lastTempo = -TEMPO_INTERVAL_US;
+    private FadePhase phase = FadePhase.FADE_OUT;
+
+    Mixer(Planner.Plan plan, Planner.Cue cue, Renderer out, Renderer in) {
+        if (out == in) throw new IllegalStateException("Crossfade requires two renderers");
+        this.plan = plan;
+        this.cue = cue;
+        lead = new Deck(out);
+        follow = new Deck(in);
+        risk = Settings.duck ? plan.centreRisk : 0;
+        middle = MixRules.sharedTempo(cue.speed, 1);
+        loop = new BeatLoop.Gate(Settings.beatLoops ? cue.loop : null);
+    }
+
+    FadePhase update(MediaPeriodHolder outgoing, long rendererUs) throws Exception {
+        long time = lead.clock == null ? rendererUs : lead.clock.getPositionUs();
+        long elapsed = Math.max(0, outgoing.toPeriodTime(time) - plan.startMs * 1000);
+        long duration = plan.durationMs * 1000;
+        boolean done = elapsed >= duration || lead.renderer.isEnded();
+        if (!done && elapsed - lastLevel < LEVEL_INTERVAL_US) return phase;
+        lastLevel = elapsed;
+        double t = done ? 1 : (double) elapsed / duration;
+        double angle = Math.PI * 0.5 * MixRules.fadePosition(t, true);
+        double gain = cue.gain + (1 - cue.gain) * MixRules.ease((t - 0.55) / 0.45);
+        lead.volume(done ? 0 : Math.cos(angle));
+        follow.volume(done ? 1 : gain * Math.sin(angle));
+        if (done) {
+            restore();
+            phase = FadePhase.COMPLETED;
+            return phase;
+        }
+
+        BeatLoop.Cue phrase = loop.at(elapsed / 1000);
+        if (lead.bus != null) lead.bus.shape = StereoBlend.Shape.at(t, false, risk, phrase);
+        if (follow.bus != null) follow.bus.shape = StereoBlend.Shape.at(t, true, risk);
+        if (elapsed - lastTempo >= TEMPO_INTERVAL_US && Math.abs(cue.speed - 1) > 0.001) {
+            lastTempo = elapsed;
+            if (lead.canStretch() && follow.canStretch()) {
+                // Meet at the geometric mean for the bass swap. Leave the incoming
+                // renderer at native speed by the time the host releases the old one.
+                // Keep the loop and the incoming beat at one speed until the last repeat ends.
+                double release = phrase == null ? 0.65 : 0.78;
+                double adjustment = MixRules.tempoRamp(t, middle)
+                        + (1 / cue.speed - middle) * MixRules.ease((t - release) / (1 - release));
+                lead.tempo(adjustment);
+                follow.tempo(cue.speed * adjustment);
+            }
+        }
+        if (t >= 0.5) phase = FadePhase.FADE_IN;
+        return phase;
+    }
+
+    void restore() {
+        lead.restore();
+        follow.restore();
+    }
+}

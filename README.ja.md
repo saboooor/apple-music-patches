@@ -1,6 +1,6 @@
 <div align="center">
 
-# Nich87 Patches
+# Saboor Patches
 
 <details>
   <summary><b>他の言語で読む / Read this in other languages</b></summary>
@@ -11,17 +11,17 @@
 <br>
 
 <p align="center">
-  <a href="https://github.com/Nich87/nich87-patches/releases/latest"><img src="https://img.shields.io/github/v/release/Nich87/nich87-patches?style=flat-square&color=blue" alt="GitHub Release"></a>
-  <a href="https://github.com/Nich87/nich87-patches/releases"><img src="https://img.shields.io/github/v/release/Nich87/nich87-patches?include_prereleases&sort=semver&style=flat-square&label=pre-release&color=orange" alt="GitHub Pre-release"></a>
-  <a href="https://github.com/Nich87/nich87-patches/actions"><img src="https://img.shields.io/github/actions/workflow/status/Nich87/nich87-patches/release.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Nich87/nich87-patches?style=flat-square" alt="License"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/releases/latest"><img src="https://img.shields.io/github/v/release/saboooor/apple-music-patches?style=flat-square&color=blue" alt="GitHub Release"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/releases"><img src="https://img.shields.io/github/v/release/saboooor/apple-music-patches?include_prereleases&sort=semver&style=flat-square&label=pre-release&color=orange" alt="GitHub Pre-release"></a>
+  <a href="https://github.com/saboooor/apple-music-patches/actions"><img src="https://img.shields.io/github/actions/workflow/status/saboooor/apple-music-patches/release.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/saboooor/apple-music-patches?style=flat-square" alt="License"></a>
   <a href="https://morphe.software"><img src="https://img.shields.io/badge/Morphe-compatible-00D26A?style=flat-square" alt="Morphe Compatibility"></a>
   <a href="https://play.google.com/store/apps/details?id=com.apple.android.music"><img src="https://img.shields.io/badge/Apple%20Music-v7.0.0--7.1.0-FA243C?logo=apple-music&logoColor=white&style=flat-square" alt="Apple Music 7.0.0-7.1.0"></a>
   <a href="https://play.google.com/store/apps/details?id=com.twitter.android"><img src="https://img.shields.io/badge/X-v12.19.1-000000?logo=x&logoColor=white&style=flat-square" alt="X (Twitter) 12.19.1-release.0"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://morphe.software">Morphe</a> 向けの Nich87 によるカスタムパッチ集</strong><br>
+  <strong><a href="https://github.com/Nich87/nich87-patches">Nich87 のパッチ集</a>に Apple Music 用の AutoMix を追加した、<a href="https://morphe.software">Morphe</a> 対応のフォークです。</strong><br>
   本プロジェクトは <a href="https://github.com/MorpheApp/morphe-patches-template">Morphe patches template</a> をベースにした独立したプロジェクトです。<br>
   Android 版 Apple Music の再生音質、歌詞、「再生中」画面、ライブラリをカスタマイズできます。Discord Rich Presence で再生中の曲を共有したり、Discord でメッセージを翻訳したりできます。Twitter / X のスペースでは、ライブ配信や録音の再生中に特定のスピーカーを自分の端末でだけミュートできます。
 </p>
@@ -30,13 +30,27 @@
 
 ## パッチの利用方法
 
-下のボタンから Morphe Manager にソースを追加するか、`https://github.com/Nich87/nich87-patches` を手動で入力してください。
+下のボタンから Morphe Manager にソースを追加するか、`https://github.com/saboooor/apple-music-patches` を手動で入力してください。
 
-<a href="https://morphe.software/add-source?github=Nich87/nich87-patches">
+<a href="https://morphe.software/add-source?github=saboooor/apple-music-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
 `dev` ブランチの開発ビルドを使うには、Morphe Manager でプレリリースを有効にしてください。
+
+### AutoMix
+
+1. Android 11 以降で Apple Music 7.0.0、7.0.1、7.0.2、7.0.3 または 7.1.0 のオリジナルインストーラーを選びます。分割 APK の場合は必要なファイルをすべて含む XAPK を使います。
+2. このソースから **AutoMix** を選びます。他のソースの同じパッチと一緒に適用しないでください。
+3. Apple Music の **設定 → オーディオ → クロスフェード** で **自動** を選びます。**設定 → オーディオ → AutoMix** または **設定 → Saboor Patches** から設定できます。
+
+曲のテンポ、調、音の強さに合わせて最大16拍でつなぎます。ビートを検出できない場合は通常のクロスフェードを使います。長いイントロのスキップは初期状態では無効です。ボーカルの重なりを抑える機能は中央に定位する楽器にも影響することがあります。
+
+**ビートループ**は初期状態で有効です。両方の曲のビートが明確でボーカルが重なりにくい場合、低音の切り替えに合わせて前の曲の1拍または2拍を2回繰り返します。曲はそのまま進むため、再生時間は延びません。オフにしてもビートの同期は続きます。
+
+[設定画面](.github/assets/automix.png) · [動作確認の内容](integration/automix/README.md)
+
+Apple Music をアンインストールすると、ダウンロードした曲を含む端末内のデータが削除されます。
 
 ## プレビュー
 
@@ -46,10 +60,10 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 ## 提供パッチ一覧
 
-> **[v1.15.0-dev.7](https://github.com/Nich87/nich87-patches/releases/tag/v1.15.0-dev.7)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;計 46 パッチ
+> 最新の対応状況は[自動生成される英語版の一覧](README.md#patches)をご覧ください。
 
 <details>
-<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;44 パッチ</summary>
+<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;45 パッチ</summary>
 <br>
 
 **パッケージ名** `com.apple.android.music`
@@ -67,6 +81,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | **Android Auto full playback queue**<br>Android Auto で再生キュー全体を表示 | Android Auto で次に再生する曲をすべて 1 つのキューに表示し、スクロールして確認できます。 |  |
 | **Apple Music clone support**<br>Apple Music のクローン対応 | Morphe の「Clone app」と併用すると、別の署名を付けたコピーを元の Apple Music と同じ端末にインストールできます。 |  |
 | **Audio quality signal path**<br>オーディオ信号経路の表示 | 「再生中」の音質バッジをタップすると、現在の出力先、音源の形式、リサンプリングの有無、再生端末、接続機器、Bluetooth コーデックをリアルタイムで確認できます。 |  |
+| **AutoMix**<br>自動ミックス | 自動クロスフェードでビートをそろえ、短いループを使って低音を滑らかに切り替えます。安定版の 7.0.0～7.0.3 と 7.1.0 に対応します。 |  |
 | **Binaural playback**<br>バイノーラル再生 | 「再生中」に音質切り替えを追加します。Android 13 以降ではヘッドフォン使用時に自動でバイノーラル音源をストリーミングでき、設定でスピーカーも対象にできます。 |  |
 | **Blur unfocused lyrics**<br>歌っている箇所以外の歌詞をぼかす | 再生に同期する歌詞で、現在の箇所以外をぼかします。歌詞設定でオフにできます。Android 12 以降が必要です。 |  |
 | **Classic Replay highlight reel**<br>Replay のハイライトを従来の形式で表示 | Apple Music Replay 2026 以降のハイライトを、Replay 画面で 2025・2024・2023 年版または標準の 2026 年版に切り替えられます。対象年に合わせたロゴや各言語の表示、画像・動画の共有に対応し、選んだ形式を過去の年（2022〜2025 年）にも適用できます。 |  |
@@ -159,7 +174,7 @@ Android 向けパッチバンドルは `patches/build/libs/patches-*.mpp` に出
 
 ## コントリビューター
 
-[![Nich87 Patches のコントリビューター](https://contrib.rocks/image?repo=Nich87/nich87-patches)](https://github.com/Nich87/nich87-patches/graphs/contributors)
+[![Saboor Patches のコントリビューター](https://contrib.rocks/image?repo=saboooor/apple-music-patches)](https://github.com/saboooor/apple-music-patches/graphs/contributors)
 
 Issue やプルリクエストを作成する前に、[CONTRIBUTING.md](CONTRIBUTING.md) をお読みください。
 
@@ -168,7 +183,7 @@ Issue やプルリクエストを作成する前に、[CONTRIBUTING.md](CONTRIBU
 
 ## 免責事項
 
-Nich87 Patches は、**教育・学習のみを目的**として作成された完全に独立したプロジェクトです。
+Saboor Patches は、**教育・学習のみを目的**として作成された完全に独立したプロジェクトです。
 **Apple Inc.**、Discord Inc.、X Corp.、その他の第三者のアプリやサービスの権利者とは一切関係がなく、提携や公認、推奨を受けていません。
 すべての商標、ロゴ、ブランド名は、それぞれの権利者に帰属します。
 
@@ -181,4 +196,4 @@ Nich87 Patches は、**教育・学習のみを目的**として作成された�
 本プロジェクトには [GPLv3](LICENSE) が適用されます。名称の使用には [NOTICE](NOTICE) に記載の制限があります。
 
 同梱のコンポーネントや任意でダウンロードできるデータについては、[サードパーティライセンスとクレジット](THIRD_PARTY_LICENSES.md) を参照してください。
-Apple Music の **設定 → Nich87 Patches → サードパーティライセンス** で、適用したパッチに関するライセンス表記を確認できます。
+Apple Music の **設定 → Saboor Patches → サードパーティライセンス** で、適用したパッチに関するライセンス表記を確認できます。

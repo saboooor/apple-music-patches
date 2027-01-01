@@ -1,0 +1,170 @@
+package app.voidhack.extension.applemusic.automix;
+
+import ca.saboor.discs.audio.mix.BeatLoop;
+import ca.saboor.discs.audio.mix.MixRules;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Runs on the player's composition job. The playback thread only checks an already scored list. */
+final class Planner {
+    private static final double LIMIT = 0.08;
+    private static final int MIN_HEADROOM_MS = 1_500;
+
+    static final class Cue {
+        final int positionMs;
+        final double speed, gain, score;
+        final BeatLoop.Cue loop;
+
+        Cue(int positionMs, double speed, double gain, double score, BeatLoop.Cue loop) {
+            this.positionMs = positionMs;
+            this.speed = speed;
+            this.gain = gain;
+            this.score = score;
+            this.loop = loop;
+        }
+    }
+
+    static final class Plan {
+        final long startMs, durationMs;
+        final double centreRisk;
+        final List<Cue> cues;
+
+        Plan(long start, long duration, double risk, List<Cue> cues) {
+            startMs = start;
+            durationMs = duration;
+            centreRisk = risk;
+            this.cues = cues;
+        }
+
+        /** A later cue may win on paper but still be outside the decoded segment. */
+        Cue buffered(long bufferedMs) {
+            return buffered(bufferedMs, true);
+        }
+
+        Cue buffered(long bufferedMs, boolean canStretch) {
+            for (Cue cue : cues) {
+                if (!canStretch && Math.abs(cue.speed - 1) > 0.002) continue;
+                long needed = cue.positionMs + Math.max(MIN_HEADROOM_MS,
+                        (long) Math.ceil(durationMs * Math.max(1, cue.speed)));
+                if (bufferedMs >= needed) return cue;
+            }
+            return null;
+        }
+    }
+
+    private static final class Pulse {
+        final double ms, confidence;
+
+        Pulse(double ms, double confidence) {
+            this.ms = ms;
+            this.confidence = confidence;
+        }
+    }
+
+    static Plan choose(Track out, Track in, boolean extended) {
+        if (out == null || in == null) return null;
+        double harmonic = MixRules.harmony(out.key, in.key);
+        double risk = Double.isFinite(out.melody) && Double.isFinite(in.melody)
+            ? MixRules.overlapRisk(out.melody, in.melody) : 0;
+        int count = MixRules.overlapBeats(harmonic, risk);
+        long earliest = Math.max(out.duration * 2 / 3, out.duration - 45_000);
+        // Prefer the last clean bar before a known long fade, never an arbitrary part of the chorus.
+        if (extended && count == 16 && out.duration >= 60_000 &&
+                out.fadeEdge >= earliest && out.duration - out.fadeEdge > 4_000) {
+            Plan early = ending(out, in, out.fadeEdge, earliest, count, harmonic, risk, true, true);
+            if (early != null) return early;
+        }
+        return ending(out, in, out.duration, earliest, count, harmonic, risk, extended, false);
+    }
+
+    private static Plan ending(Track out, Track in, long end, long earliest, int count,
+                               double harmonic, double risk, boolean extended, boolean early) {
+        // Use downbeats if both grids contain a suitable one. A bare beat is the fallback.
+        for (int[] grid : new int[][] { out.bars, out.beats }) {
+            for (int i = grid.length - 1; i >= 0; i--) {
+                int start = grid[i];
+                if (start < earliest || start < end - 20_000) break;
+                if (start >= end - 1800) continue;
+                Pulse pulse = measure(out, start);
+                if (pulse == null) continue;
+                int beats = count;
+                while (beats >= 8 && (beats * pulse.ms > 16_000 ||
+                        beats * pulse.ms > Math.min(out.duration, in.duration) / 3.0)) beats -= 4;
+                if (beats < 8) continue;
+                long length = Math.round(beats * pulse.ms);
+                if (start + length > end + 20 || start + length < end - 4 * pulse.ms - 100) continue;
+                List<Cue> cues = entries(out, in, start, pulse, length, harmonic, risk, extended, early);
+                if (!cues.isEmpty()) return new Plan(start, length, risk, cues);
+            }
+        }
+        return null;
+    }
+
+    private static List<Cue> entries(Track out, Track in, int start, Pulse pulse, long length,
+                                     double harmonic, double risk, boolean extended, boolean early) {
+        List<Cue> cues = new ArrayList<>();
+        double leadDb = out.level(start, length);
+        long last = Math.min(extended ? 60_000 : 4_000, in.duration / 3);
+        double energy = Double.isFinite(out.energy) && Double.isFinite(in.energy)
+                ? 1 - Math.abs(out.energy - in.energy) : 0.5;
+        if (early && (energy < 0.65 || pulse.confidence < 0.8)) return cues;
+        for (int[] grid : new int[][] { in.bars, in.beats }) {
+            for (int cue : grid) {
+                if (cue > last) break;
+                if (grid == in.beats && !cues.isEmpty() && cue > 1_000 && in.bars.length > 0) break;
+                Pulse next = measure(in, cue);
+                if (next == null) continue;
+                double speed = MixRules.match(pulse.ms, next.ms, 1.0, LIMIT);
+                if (speed == 0 || cue + length * Math.max(speed, 1.0) + MIN_HEADROOM_MS >= in.duration) continue;
+                if (early && (next.confidence < 0.8 || Math.abs(speed - 1) > 0.04)) continue;
+                double followDb = in.level(cue, length);
+                if (leadDb < -52 || followDb < -52) continue;
+                double similarity = energy;
+                double gain = 1;
+                if (Double.isFinite(leadDb) && Double.isFinite(followDb)) {
+                    double delta = leadDb - followDb;
+                    similarity = 0.45 * energy + 0.55 * Math.max(0, 1 - Math.abs(delta) / 12);
+                    gain = Math.min(1, Math.max(0.5, Math.pow(10, delta / 20)));
+                }
+                double score = MixRules.score(Math.min(pulse.confidence, next.confidence), speed, LIMIT,
+                        similarity, harmonic, risk, cue);
+                if (grid == in.bars) score += 0.045;
+                if (in.fadeEdge > 0 && cue + length / 2 < in.fadeEdge) score -= 0.12;
+                // A small gain in the score is insufficient reason to skip a good intro.
+                if (cue > 4_000) score -= 0.035;
+                BeatLoop.Cue loop = BeatLoop.plan(pulse.ms, (int) Math.round(length / pulse.ms),
+                        Math.min(pulse.confidence, next.confidence), risk, MixRules.sharedTempo(speed, 1));
+                cues.add(new Cue(cue, speed, gain, score, loop));
+            }
+        }
+        cues.sort((a, b) -> Double.compare(b.score, a.score));
+        return cues;
+    }
+
+    /** Use a local run of intervals so a tempo change elsewhere cannot move this transition. */
+    private static Pulse measure(Track track, int at) {
+        boolean barOnly = track.beats.length < 5;
+        int[] grid = barOnly ? track.bars : track.beats;
+        int slot = Arrays.binarySearch(grid, at);
+        if (slot < 0) slot = -slot - 1;
+        if (slot >= grid.length || slot > 0 && at - grid[slot - 1] < grid[slot] - at) slot--;
+        if (slot < 0 || Math.abs(grid[slot] - at) > 85) return null;
+        int span = Math.min(grid.length - 1, barOnly ? 4 : 12);
+        int first = Math.min(slot, grid.length - 1 - span);
+        int divisor = barOnly ? 4 : 1;
+        double step = (grid[first + span] - grid[first]) / (double) (span * divisor);
+        if (step < 265 || step > 1200) return null;
+        double worst = 0;
+        for (int k = first; k < first + span; k++) {
+            double interval = (grid[k + 1] - grid[k]) / (double) divisor;
+            worst = Math.max(worst, Math.abs(interval / step - 1));
+        }
+        if (worst > 0.12) return null;
+        if (Double.isFinite(track.beatMs) && MixRules.match(step, track.beatMs, 1, 0.10) == 0) return null;
+        return new Pulse(step, (barOnly ? 0.88 : 1) - 2 * worst);
+    }
+
+    private Planner() {}
+}

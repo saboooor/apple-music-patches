@@ -27,18 +27,18 @@ internal val appleMusic710Compatibility = Compatibility(
     appIconColor = 0xFA243C,
     targets = listOf(
         AppTarget(version = APPLE_MUSIC_710_BETA, versionCode = 1629),
-        AppTarget(version = APPLE_MUSIC_710, versionCode = 1635),
+        AppTarget(version = APPLE_MUSIC_710, versionCode = 1635, minSdk = 30),
     ),
 )
 
 internal val appleMusic703AndLaterCompatibility = appleMusic710Compatibility.including(
-    AppTarget(version = APPLE_MUSIC_703, versionCode = 1626),
+    AppTarget(version = APPLE_MUSIC_703, versionCode = 1626, minSdk = 30),
 )
 
 internal val appleMusicCompatibility = appleMusic703AndLaterCompatibility.including(
-    AppTarget(version = "7.0.0", versionCode = 1614),
-    AppTarget(version = APPLE_MUSIC_701, versionCode = 1622),
-    AppTarget(version = APPLE_MUSIC_702, versionCode = 1624),
+    AppTarget(version = "7.0.0", versionCode = 1614, minSdk = 30),
+    AppTarget(version = APPLE_MUSIC_701, versionCode = 1622, minSdk = 30),
+    AppTarget(version = APPLE_MUSIC_702, versionCode = 1624, minSdk = 30),
 )
 
 private object LibraryBinding : Fingerprint(

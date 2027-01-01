@@ -19,7 +19,7 @@ public final class LicenseDocument {
         this.asset = "voidhack/" + path;
     }
 
-    public static List<LicenseDocument> forPatches(boolean pronunciation, boolean usbDac, boolean sing) {
+    public static List<LicenseDocument> forPatches(boolean pronunciation, boolean usbDac, boolean sing, boolean autoMix) {
         List<LicenseDocument> documents = new ArrayList<>();
         if (pronunciation) {
             String name = "Kuromoji / IPADIC";
@@ -34,6 +34,9 @@ public final class LicenseDocument {
             documents.add(new LicenseDocument("ONNX Runtime", "license_mit", "sing/LICENSE-ONNXRuntime.txt"));
             documents.add(new LicenseDocument("ONNX Runtime", "license_third_party", "sing/ThirdPartyNotices-ONNXRuntime.txt"));
             documents.add(new LicenseDocument("UVR-MDX-NET 3", "license_model", "sing/NOTICE-UVR-MDX-NET.txt"));
+        }
+        if (autoMix) {
+            documents.add(new LicenseDocument("AutoMix / vc-addon-discs", "license_mit", "licenses/Discs-MIT.txt"));
         }
         return documents;
     }

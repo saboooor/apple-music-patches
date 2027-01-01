@@ -1,4 +1,4 @@
-# Nich87 Patches
+# Saboor Patches
 
 Read `.agents/skills/nich87-patches-dev/SKILL.md` for development, build,
 compatibility or release work in this repository. Read `DEVELOPMENT.md` for
@@ -6,8 +6,8 @@ environment setup and authoritative upstream links.
 
 ## Repository identity
 
-- Repository: `Nich87/nich87-patches`; product name: `Nich87 Patches`.
-- Base namespace and Maven group: `app.voidhack` (user-selected).
+- Repository: `saboooor/apple-music-patches`; product name: `Saboor Patches`.
+- Upstream is `Nich87/nich87-patches`. Keep its `app.voidhack` namespace and Maven group.
 - Kotlin patches: `app.voidhack.patches`.
 - Extension namespace and Java package: `app.voidhack.extension`.
 - Keep `LICENSE` and `NOTICE`. Morphe is a compatibility reference, not the

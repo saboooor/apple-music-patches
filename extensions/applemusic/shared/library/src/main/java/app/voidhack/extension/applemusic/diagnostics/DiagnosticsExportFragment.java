@@ -74,7 +74,7 @@ public final class DiagnosticsExportFragment extends Fragment {
         try {
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TITLE, "Nich87-" + System.currentTimeMillis() + ".txt"), SAVE);
+                    .putExtra(Intent.EXTRA_TITLE, "SaboorPatches-" + System.currentTimeMillis() + ".txt"), SAVE);
         } catch (RuntimeException error) {
             pending = null;
             snapshot.discard();

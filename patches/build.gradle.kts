@@ -4,12 +4,12 @@ group = "app.voidhack"
 
 patches {
     about {
-        name = "Nich87 Patches"
-        description = "Custom patches by Nich87 for use with Morphe."
-        source = "https://github.com/Nich87/nich87-patches"
-        author = "Nich87"
-        contact = "https://github.com/Nich87/nich87-patches/issues"
-        website = "https://github.com/Nich87/nich87-patches"
+        name = "Saboor Patches"
+        description = "Beat-matched AutoMix for Apple Music and the Nich87 patch collection for use with Morphe."
+        source = "https://github.com/saboooor/apple-music-patches"
+        author = "Saboor and Nich87 contributors"
+        contact = "https://github.com/saboooor/apple-music-patches/issues"
+        website = "https://github.com/saboooor/apple-music-patches"
         license = "GPLv3"
     }
 }
@@ -56,6 +56,10 @@ sourceSets["main"].resources.srcDir(kuromojiNoticeResources)
 
 // The patcher's own classpath also contains LICENSE and NOTICE at its root.
 tasks.processResources {
+    from(rootProject.file("automix-core/LICENSE")) {
+        into("licenses")
+        rename { "Discs-MIT.txt" }
+    }
     from(rootProject.files("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
         into("licenses")
     }

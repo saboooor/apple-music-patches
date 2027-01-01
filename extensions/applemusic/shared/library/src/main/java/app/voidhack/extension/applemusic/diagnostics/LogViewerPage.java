@@ -104,7 +104,7 @@ class LogViewerPage extends SettingsPage {
             try {
                 // Clipboard IPC is bounded. Never silently truncate a report.
                 if (safe.length() > 400000) throw new IllegalArgumentException();
-                ClipData clip = ClipData.newPlainText("Nich87 Patches", safe);
+                ClipData clip = ClipData.newPlainText("Saboor Patches", safe);
                 if (Build.VERSION.SDK_INT >= 24) {
                     PersistableBundle extras = new PersistableBundle();
                     extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
