@@ -1,3 +1,9 @@
+## [1.18.0-dev.1](https://github.com/saboooor/apple-music-patches/compare/v1.17.0...v1.18.0-dev.1) (2027-01-01)
+
+### ✨ New Features
+
+* match tempo in stereo Lossless and Hi-Res Lossless with AutoMix ([eee404a](https://github.com/saboooor/apple-music-patches/commit/eee404a32786ebf63184f364ed6bb41ff24d1464))
+
 ## [1.17.0](https://github.com/saboooor/apple-music-patches/compare/v1.16.0...v1.17.0) (2027-01-01)
 
 ### ✨ New Features
