@@ -1,3 +1,13 @@
+## [1.16.0](https://github.com/saboooor/apple-music-patches/compare/v1.15.0...v1.16.0) (2027-01-01)
+
+### ✨ New Features
+
+* add beat-matched AutoMix and optional beat loops to Apple Music ([7cc9b06](https://github.com/saboooor/apple-music-patches/commit/7cc9b062546cd007e47f5f8a6fd77a285e107ef0))
+
+### 🐛 Bug Fixes
+
+* declare Android 11 as the minimum for the five verified stable Apple Music installers ([520b6d1](https://github.com/saboooor/apple-music-patches/commit/520b6d1ba17c0ba846080df46f5685dbe83e9fe2))
+
 ## [1.15.0](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0) (2026-12-31)
 
 ### ✨ New Features
