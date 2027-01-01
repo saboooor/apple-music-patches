@@ -17,8 +17,7 @@ final class StereoBlend {
     private final BeatLoop loop;
     private final Channel left = new Channel(), right = new Channel();
     private double bass = 1;
-    private double b0, b1, a1, a2;
-    private boolean filtering;
+    private double sweepAlpha = 1, sweepDepth;
 
     static final class Shape {
         static final Shape FLAT = new Shape(1, 0, 0, false, null);
@@ -39,9 +38,14 @@ final class StereoBlend {
         }
 
         static Shape at(double t, boolean incoming, double risk, BeatLoop.Cue loop) {
+            return at(t, incoming, risk, loop, true);
+        }
+
+        static Shape at(double t, boolean incoming, double risk, BeatLoop.Cue loop, boolean sweep) {
             double bass = MixRules.bassIn(t);
+            double hz = incoming ? MixRules.incomingHighPass(t) : MixRules.outgoingLowPass(t);
             return new Shape(incoming ? bass : 1 - bass, MixRules.centreCut(t, incoming, risk),
-                    incoming ? MixRules.incomingHighPass(t) : MixRules.outgoingLowPass(t), incoming, loop);
+                    sweep ? hz : 0, incoming, loop);
         }
     }
 
@@ -59,41 +63,24 @@ final class StereoBlend {
         loop.select(null);
         left.reset();
         right.reset();
-        filtering = false;
+        sweepAlpha = 1;
+        sweepDepth = 0;
     }
 
     private final class Channel {
-        double low, z1, z2;
+        double low, sweepLow;
 
-        void reset() { low = z1 = z2 = 0; }
+        void reset() { low = sweepLow = 0; }
 
-        float sample(double x) {
+        float sample(double x, boolean incoming) {
             low += lowAlpha * (x - low);
             double value = x - low * (1 - bass);
-            if (filtering) {
-                double y = b0 * value + z1;
-                z1 = b1 * value - a1 * y + z2;
-                z2 = b0 * value - a2 * y;
-                value = y;
-            }
+            // One non-resonant pole gives complementary low and high bands.
+            // Keep its history warm through bypass, including a mid-mix toggle.
+            sweepLow += sweepAlpha * (value - sweepLow);
+            value -= sweepDepth * (incoming ? sweepLow : value - sweepLow);
             return (float) Math.max(-1, Math.min(1, value));
         }
-    }
-
-    private void coefficients(Shape shape) {
-        if (shape.hz <= 0) {
-            if (filtering) left.z1 = left.z2 = right.z1 = right.z2 = 0;
-            filtering = false;
-            return;
-        }
-        filtering = true;
-        double omega = 2 * Math.PI * Math.min(shape.hz, rate * 0.45) / rate;
-        double c = Math.cos(omega);
-        double alpha = Math.sin(omega) / Math.sqrt(2);
-        b0 = (shape.incoming ? 1 + c : 1 - c) / (2 * (1 + alpha));
-        b1 = (shape.incoming ? -2 : 2) * b0;
-        a1 = -2 * c / (1 + alpha);
-        a2 = (1 - alpha) / (1 + alpha);
     }
 
     void process(ByteBuffer input, ByteBuffer output, int encoding, Shape shape) {
@@ -103,7 +90,11 @@ final class StereoBlend {
             return;
         }
         boolean looping = loop.select(shape.loop);
-        coefficients(shape);
+        // Fade the sweep in on the deck giving up the bass. Keep at least
+        // 55% of its signal dry and move both parameters smoothly per sample.
+        double targetDepth = shape.hz > 0 ? 0.45 * (1 - shape.bass) : 0;
+        double targetAlpha = shape.hz > 0
+                ? 1 - Math.exp(-2 * Math.PI * Math.min(shape.hz, rate * 0.45) / rate) : sweepAlpha;
         boolean floating = encoding == PCM_FLOAT;
         int bytesPerFrame = floating ? 8 : 4;
         ByteOrder original = input.order();
@@ -121,8 +112,10 @@ final class StereoBlend {
             }
             float reduction = centre.reduction(l, r, shape.cut);
             bass += (shape.bass - bass) * smoothing;
-            float a = left.sample(l - reduction);
-            float b = right.sample(r - reduction);
+            sweepDepth += (targetDepth - sweepDepth) * smoothing;
+            sweepAlpha += (targetAlpha - sweepAlpha) * smoothing;
+            float a = left.sample(l - reduction, shape.incoming);
+            float b = right.sample(r - reduction, shape.incoming);
             if (floating) output.putFloat(a).putFloat(b);
             else output.putShort(pcm(a)).putShort(pcm(b));
         }

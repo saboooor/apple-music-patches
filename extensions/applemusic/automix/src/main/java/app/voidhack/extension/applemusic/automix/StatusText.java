@@ -30,7 +30,7 @@ final class StatusText extends TextView {
     private Details lastDetails;
     private int lastPercent;
     private Format lastLayout;
-    private boolean lastLoops, lastDuck, lastFloat;
+    private boolean lastLoops, lastDuck, lastFloat, lastSweep;
 
     StatusText(Context context) {
         super(context);
@@ -59,6 +59,10 @@ final class StatusText extends TextView {
     }
 
     boolean update(Format layout) {
+        return update(layout, Settings.sweep);
+    }
+
+    boolean update(Format layout, boolean sweep) {
         MixStatus status = MixStatus.current();
         Stage stage = status.stage();
         Details details = stage.detailed() ? status.details : null;
@@ -67,7 +71,8 @@ final class StatusText extends TextView {
         boolean useFloat = percent >= 0 && status.floatTempo;
         boolean duck = percent >= 0 || Settings.duck;
         if (stage == previous && details == lastDetails && percent == lastPercent && layout == lastLayout
-                && loops == lastLoops && duck == lastDuck && useFloat == lastFloat) return false;
+                && loops == lastLoops && duck == lastDuck && useFloat == lastFloat
+                && sweep == lastSweep) return false;
         previous = stage;
         lastDetails = details;
         lastPercent = percent;
@@ -79,6 +84,7 @@ final class StatusText extends TextView {
         lastLoops = loops;
         lastDuck = duck;
         lastFloat = useFloat;
+        lastSweep = sweep;
 
         SpannableStringBuilder text = new SpannableStringBuilder("AutoMix");
         text.setSpan(new ForegroundColorSpan(0xffff8194), 0, text.length(), SPAN);
@@ -98,7 +104,8 @@ final class StatusText extends TextView {
                 StringJoiner effects = new StringJoiner(DOT);
                 if (details.ramp && useFloat) text.append("\n").append(label("ramp_float"));
                 else if (details.ramp) effects.add(label("ramp"));
-                if (details.stereo) effects.add(label("sweep")).add(label("bass"));
+                if (details.stereo && sweep) effects.add(label("sweep"));
+                if (details.stereo) effects.add(label("bass"));
                 if (duck && details.duck) effects.add(label("duck"));
                 if (effects.length() != 0) text.append("\n").append(effects.toString());
             }

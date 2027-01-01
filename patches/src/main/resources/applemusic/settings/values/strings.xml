@@ -71,6 +71,8 @@
     <string name="voidhack_settings_automix_summary">Beat matching for Automatic crossfade</string>
     <string name="voidhack_settings_automix_enabled">Enable AutoMix</string>
     <string name="voidhack_settings_automix_enabled_summary">Set Crossfade to Automatic to blend songs on the beat.</string>
+    <string name="voidhack_settings_automix_sweep">Filter sweep</string>
+    <string name="voidhack_settings_automix_sweep_summary">Gently soften the highs of the outgoing song and the lows of the incoming song.</string>
     <string name="voidhack_settings_automix_skips">Longer skips</string>
     <string name="voidhack_settings_automix_skips_summary">Look up to a minute into the next song and mix out before a long fade.</string>
     <string name="voidhack_settings_automix_vocals">Soften overlapping vocals</string>

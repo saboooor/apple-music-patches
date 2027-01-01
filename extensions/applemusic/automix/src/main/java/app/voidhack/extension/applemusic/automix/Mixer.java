@@ -122,8 +122,12 @@ final class Mixer {
         double t = done ? 1 : (double) elapsed / duration;
         double angle = Math.PI * 0.5 * MixRules.fadePosition(t, true);
         double gain = cue.gain + (1 - cue.gain) * MixRules.ease((t - 0.55) / 0.45);
-        lead.volume(done ? 0 : Math.cos(angle));
-        follow.volume(done ? 1 : gain * Math.sin(angle));
+        // Preserve the fade ratio, with room for aligned peaks when both
+        // renderers are playing. Never boost a quieter incoming cue.
+        double out = Math.cos(angle), in = gain * Math.sin(angle);
+        double scale = Math.max(1, out + in);
+        lead.volume(done ? 0 : out / scale);
+        follow.volume(done ? 1 : in / scale);
         if (done) {
             restore();
             phase = FadePhase.COMPLETED;
@@ -131,8 +135,9 @@ final class Mixer {
         }
 
         BeatLoop.Cue phrase = loop.at(elapsed / 1000);
-        if (lead.bus != null) lead.bus.shape = StereoBlend.Shape.at(t, false, risk, phrase);
-        if (follow.bus != null) follow.bus.shape = StereoBlend.Shape.at(t, true, risk);
+        boolean sweep = Settings.sweep;
+        if (lead.bus != null) lead.bus.shape = StereoBlend.Shape.at(t, false, risk, phrase, sweep);
+        if (follow.bus != null) follow.bus.shape = StereoBlend.Shape.at(t, true, risk, null, sweep);
         if (elapsed - lastTempo >= TEMPO_INTERVAL_US && Math.abs(cue.speed - 1) > 0.001) {
             lastTempo = elapsed;
             if (lead.canStretch() && follow.canStretch()) {

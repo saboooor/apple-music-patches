@@ -36,6 +36,7 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
     static volatile boolean extended = false;
     static volatile boolean duck = true;
     static volatile boolean beatLoops = true;
+    static volatile boolean sweep = true;
     static volatile boolean verbose;
     private static StatusOverlay overlay;
 
@@ -55,6 +56,7 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
             extended = prefs.getBoolean("extended", false);
             duck = prefs.getBoolean("duck", true);
             beatLoops = prefs.getBoolean("beatLoops", true);
+            sweep = prefs.getBoolean("sweep", true);
             verbose = prefs.getBoolean("verbose", false);
             application.registerActivityLifecycleCallbacks(new Settings());
         } catch (RuntimeException failure) {
@@ -165,13 +167,15 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.bottomMargin = dp(context, 12);
         list.addView(preview, params);
+        Switch filters = option(list, PatchSettings.label(activity, "automix_sweep"),
+                PatchSettings.label(activity, "automix_sweep_summary"), sweep, accent);
         Runnable refresh = new Runnable() {
             @Override public void run() {
                 preview.removeCallbacks(this);
                 boolean show = master.isChecked() && status.isChecked();
                 preview.setVisibility(show ? View.VISIBLE : View.GONE);
                 if (show) {
-                    preview.update(StatusText.Format.FULL);
+                    preview.update(StatusText.Format.FULL, filters.isChecked());
                     preview.postDelayed(this, 250);
                 }
             }
@@ -182,12 +186,15 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                 duck, accent);
         status.setEnabled(enabled);
         status.setOnCheckedChangeListener((button, value) -> refresh.run());
+        filters.setEnabled(enabled);
+        filters.setOnCheckedChangeListener((button, value) -> refresh.run());
         beats.setEnabled(enabled);
         skip.setEnabled(enabled);
         vocals.setEnabled(enabled);
         master.setOnCheckedChangeListener((button, value) -> {
             status.setEnabled(value);
             refresh.run();
+            filters.setEnabled(value);
             beats.setEnabled(value);
             skip.setEnabled(value);
             vocals.setEnabled(value);
@@ -200,11 +207,12 @@ public final class Settings implements Application.ActivityLifecycleCallbacks {
                     enabled = master.isChecked();
                     verbose = status.isChecked();
                     beatLoops = beats.isChecked();
+                    sweep = filters.isChecked();
                     extended = skip.isChecked();
                     duck = vocals.isChecked();
                     prefs.edit().putBoolean("enabled", enabled).putBoolean("extended", extended)
                             .putBoolean("duck", duck).putBoolean("beatLoops", beatLoops)
-                            .putBoolean("verbose", verbose).apply();
+                            .putBoolean("sweep", sweep).putBoolean("verbose", verbose).apply();
                     refreshOverlay(current.get());
                 }).create();
         dialog.setOnDismissListener(d -> preview.removeCallbacks(refresh));

@@ -88,11 +88,21 @@ The patch validates references against the actual target app before installing t
 The [shared Java module](automix-core/) provides timing rules, beat loops, mix curves and the stereo centre filter for this patch and vc-addon-discs.
 Keep its MIT notice when updating it. Both hosts apply loops to outgoing samples after time stretching.
 
-For 16-bit PCM, the renderer clock still controls the player’s speed processor. For stereo 24-bit
-and 32-bit integer PCM, Apple’s renderer selects its float converter and disables native speed
+For 16-bit PCM the renderer clock controls Sonic. The buffer returned by
+`SVAudioRendererV2.createOutputBuffers` can retain Java’s big-endian default while the decoder
+writes native-order samples. Sonic only reads those samples during a tempo change. Read its input
+through a native-order short view to prevent a loud byte-swapped signal. Leave the caller’s
+buffer order, position and limit intact. Test with the original renderer view, since setting
+its byte order to native in the test would hide the problem.
+
+For stereo 24-bit and 32-bit integer PCM, Apple’s renderer selects its float converter and disables native speed
 changes. Already decoded stereo float PCM normally bypasses both chains. The patch inserts just
 the blend processor for that case. Each renderer selects its own path, so a mixed-format pair
 only stretches each stream once.
+
+The mixer normalizes the two renderer gains when their sum would exceed one. The sweep uses a
+single pole, a maximum wet mix of 45% and 20 ms smoothing for both depth and cutoff. Its switch
+leaves the bass handoff, beat loop, centre attenuation and tempo adjustment independent.
 
 `FloatTempo` uses waveform-similarity overlap-add on stereo float samples at the decoder rate.
 The two channels share a splice. `TempoClock` records how many source frames each output window

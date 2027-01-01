@@ -71,6 +71,8 @@
     <string name="voidhack_settings_automix_summary">自動クロスフェードのビートを同期します</string>
     <string name="voidhack_settings_automix_enabled">AutoMix を有効にする</string>
     <string name="voidhack_settings_automix_enabled_summary">クロスフェードを「自動」に設定すると、ビートに合わせて曲をつなぎます。</string>
+    <string name="voidhack_settings_automix_sweep">フィルタースイープ</string>
+    <string name="voidhack_settings_automix_sweep_summary">前の曲の高音と次の曲の低音を緩やかに抑えます。</string>
     <string name="voidhack_settings_automix_skips">イントロとアウトロのスキップ範囲を広げる</string>
     <string name="voidhack_settings_automix_skips_summary">次の曲の先頭から最大1分間を調べ、長いフェードアウトの前に曲を切り替えます。</string>
     <string name="voidhack_settings_automix_vocals">ボーカルの重なりを抑える</string>

@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import app.voidhack.extension.applemusic.automix.MixStatus.Stage;
 
+import ca.saboor.discs.audio.mix.MixRules;
 import com.apple.android.music.mediaapi.models.AudioAnalysis;
 import com.apple.android.music.mediaapi.models.audioanalysis.attributes.Beats;
 import com.apple.android.music.playback.model.PlayerMediaItem;
@@ -130,6 +131,7 @@ public class ControllerTest {
         AutoMix.reset(host);
         Settings.enabled = true;
         Settings.verbose = false;
+        Settings.sweep = true;
         Settings.beatLoops = true;
     }
 
@@ -158,7 +160,8 @@ public class ControllerTest {
         host.tick(4_000_000);
         assertEquals(FadePhase.FADE_IN, host.fadePhase);
         assertEquals(.9375, host.b.parameters.speed / host.a.parameters.speed, .001);
-        assertEquals(1, host.a.gain * host.a.gain + host.b.gain * host.b.gain, .00001);
+        assertEquals(.5, host.a.gain, .00001);
+        assertEquals(.5, host.b.gain, .00001);
         assertNotSame(StereoBlend.Shape.FLAT, BlendProcessor.forRenderer(host.b).shape);
         host.tick(8_000_000);
         assertEquals(FadePhase.COMPLETED, host.fadePhase);
@@ -229,6 +232,39 @@ public class ControllerTest {
         assertEquals(-1, host.start(-3_050_000));
         assertEquals(-1, host.in.sought);
         assertFalse(AutoMix.hold(host, host.out, START + OFFSET));
+    }
+
+    @Test public void alignedFullScalePeaksStayInRangeAndTheFadeKeepsTheSameBalance() {
+        host.compose();
+        assertEquals(1, host.start(0));
+        for (int ms = 0; ms <= 8000; ms += 20) {
+            assertTrue(host.tick(ms * 1000L));
+            float a = host.a.gain, b = host.b.gain;
+            assertTrue(a >= 0 && b >= 0 && a + b <= 1.000001);
+            double angle = MixRules.fadePosition(ms / 8000.0, true) * Math.PI / 2;
+            assertEquals(angle, Math.atan2(b, a), .00001);
+        }
+    }
+
+    @Test public void sweepCanBeDisabledDuringAMixWithoutLosingBassLoopOrTempo() {
+        host.compose();
+        assertEquals(1, host.start(0));
+        BlendProcessor.Bus a = BlendProcessor.forRenderer(host.a), b = BlendProcessor.forRenderer(host.b);
+        host.tick(0);
+        host.tick(3_100_000);
+        host.tick(4_000_000);
+        assertTrue(a.shape.hz > 0 && b.shape.hz > 0);
+        assertNotNull(a.shape.loop);
+        Settings.sweep = false;
+        host.tick(4_020_000);
+        assertEquals(0, a.shape.hz, 0);
+        assertEquals(0, b.shape.hz, 0);
+        assertNotNull(a.shape.loop);
+        assertTrue(a.shape.bass < .5 && b.shape.bass > .5);
+        assertEquals(.9375, b.speed / a.speed, .001);
+        Settings.sweep = true;
+        host.tick(4_040_000);
+        assertTrue(a.shape.hz > 0 && b.shape.hz > 0);
     }
 
     @Test public void floatOutputUsesThePcmProcessorWithoutDoubleStretchingEitherDeck() {

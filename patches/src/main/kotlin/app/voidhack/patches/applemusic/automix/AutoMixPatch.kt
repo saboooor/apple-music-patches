@@ -3,6 +3,7 @@ package app.voidhack.patches.applemusic.automix
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.Compatibility
@@ -145,6 +146,27 @@ private fun BytecodePatchContext.installProcessors() {
     }
 }
 
+// Apple's decoder writes native 16-bit PCM into direct buffers whose Java
+// view can still be big-endian. Fix only Sonic's input read. Its output
+// buffer is already native and must keep its own position and byte order.
+private fun BytecodePatchContext.installPcm16Input() {
+    val buffer = "Ljava/nio/ByteBuffer;"
+    val shorts = "Ljava/nio/ShortBuffer;"
+    val queue = Fingerprint(
+        definingClass = "Lcom/google/android/exoplayer2/audio/SonicAudioProcessor;",
+        name = "queueInput", isStatic = false, parameters = listOf(buffer), returnType = "V",
+    ).method
+    val input = checkNotNull(queue.implementation).registerCount - 1
+    val read = queue.instructions.withIndex().single { (_, instruction) ->
+        val method = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        instruction.opcode == Opcode.INVOKE_VIRTUAL && instruction is FiveRegisterInstruction &&
+            instruction.registerCount == 1 && instruction.registerC == input &&
+            method?.definingClass == buffer && method.name == "asShortBuffer" && method.returnType == shorts
+    }
+    check(queue.instructions[read.index + 1].opcode == Opcode.MOVE_RESULT_OBJECT)
+    queue.replaceInstruction(read.index, "invoke-static {p1}, $DSP->pcm16View($buffer)$shorts")
+}
+
 // Native high-resolution integer input already has a float conversion chain.
 // Direct stereo float input normally bypasses both chains. Insert just the
 // AutoMix processor there, keeping the host speed processor off for both routes.
@@ -258,6 +280,7 @@ val autoMixPatch = appleMusicBytecodePatch(
         enableSettingsEntry("autoMix")
         installPlayback()
         installProcessors()
+        installPcm16Input()
         installFloatInput()
         installFloatClock()
         installSettings()

@@ -121,6 +121,55 @@ public class Probe extends Instrumentation {
         else pcm.putFloat(value / 8388608f);
     }
 
+    // Exercise Apple's real direct buffer. Its default Java order can differ from
+    // the native PCM inside it. A wrong short view can turn a -52 dB tone into static.
+    void pcm16Tempo(float speed, int peak) throws Exception {
+        int rate = 48000;
+        Object renderer = appleRenderer(0, 16, rate);
+        Class<?> format = type(EX + "Format");
+        Object info = format.getMethod("createSampleFormat", String.class, String.class, long.class)
+                .invoke(null, "test", "audio/alac", 0L);
+        ByteBuffer input = ((ByteBuffer[]) method(renderer.getClass(), "createOutputBuffers", format)
+                .invoke(renderer, info))[0];
+        ByteOrder original = input.order();
+        Object sink = get(renderer, "audioSink");
+        Class<?> api = type(AUDIO + "AudioProcessor"), params = type(EX + "PlaybackParameters");
+        Object tempo = params.getConstructor(float.class, float.class, boolean.class).newInstance(speed, 1f, false);
+        method(sink.getClass(), "applyPlaybackParameters", params, long.class).invoke(sink, tempo, 0L);
+        Object[] chain = (Object[]) get(sink, "activeAudioProcessors");
+        Method queue = api.getMethod("queueInput", ByteBuffer.class), read = api.getMethod("getOutput");
+        int maximum = 0, frames = 0, crossings = 0, previous = 0;
+        double power = 0;
+        for (int n = 0; n < 12; n++) {
+            input.clear();
+            ByteBuffer data = input.duplicate().order(ByteOrder.nativeOrder());
+            for (int i = 0; i < 4096; i++) {
+                int x = (int) Math.round(peak * Math.sin(2 * Math.PI * (n * 4096 + i) * 440 / rate));
+                data.putShort((short) x).putShort((short) -x);
+            }
+            input.limit(data.position());
+            ByteBuffer pcm = input;
+            for (Object processor : chain) {
+                queue.invoke(processor, pcm);
+                pcm = (ByteBuffer) read.invoke(processor);
+            }
+            pcm.order(ByteOrder.nativeOrder());
+            while (pcm.hasRemaining()) {
+                int x = pcm.getShort(), y = pcm.getShort();
+                maximum = Math.max(maximum, Math.max(Math.abs(x), Math.abs(y)));
+                power += x * x;
+                if (previous <= 0 && x > 0) crossings++;
+                previous = x;
+                frames++;
+            }
+        }
+        String label = "16-bit PCM at " + speed + "x, peak " + peak;
+        ok(input.order() == original && maximum <= peak + 1 &&
+                Math.abs(Math.sqrt(2 * power / frames) / peak - 1) < .025, "preserve level for " + label);
+        ok(Math.abs(crossings * (double) rate / frames - 440) < 5 && frames > 40000,
+                "preserve pitch for " + label);
+    }
+
     void floatAudio(int encoding, int rate, float speed) throws Exception {
         String label = (encoding == PCM24 ? "24-bit" : encoding == PCM32 ? "32-bit" : "float")
                 + " at " + rate + " Hz";
@@ -406,6 +455,16 @@ public class Probe extends Instrumentation {
         click("Beat looping");
         click("OK");
         ok(prefs.getBoolean("beatLoops", !loops) == loops, "restore beat loop setting");
+        boolean sweep = prefs.getBoolean("sweep", true);
+        openSettings();
+        click("Filter sweep");
+        click("OK");
+        ok(prefs.getBoolean("sweep", sweep) != sweep, "save filter sweep toggle");
+        ok(prefs.getBoolean("beatLoops", true) == loops, "filter switch leaves beat loops alone");
+        openSettings();
+        click("Filter sweep");
+        click("OK");
+        ok(prefs.getBoolean("sweep", !sweep) == sweep, "restore filter sweep setting");
         action.getClass().getMethod("invoke").invoke(action);
         if (prefs.getBoolean("extended", false)) {
             click("Longer skips");
@@ -457,7 +516,16 @@ public class Probe extends Instrumentation {
                 new java.io.File(getTargetContext().getExternalCacheDir(), "automix-screen.png"))) {
             getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
         }
+        boolean sweep = getTargetContext().getSharedPreferences("ca.saboor.automix", 0)
+                .getBoolean("sweep", true);
+        click("Filter sweep");
+        AccessibilityNodeInfo preview = getUiAutomation().getRootInActiveWindow()
+                .findAccessibilityNodeInfosByText("Bass swap").get(0);
+        ok(preview.getText().toString().contains("Filter sweep") != sweep,
+                "live preview follows sweep toggle and keeps bass swap");
         click("Cancel");
+        ok(getTargetContext().getSharedPreferences("ca.saboor.automix", 0)
+                .getBoolean("sweep", true) == sweep, "cancel preserves sweep setting");
     }
 
     static final String EX = "com.google.android.exoplayer2.";
@@ -704,8 +772,8 @@ public class Probe extends Instrumentation {
             if (elapsed == 4000) {
                 ok((Integer) get(status("MIXING"), "percent") == 50, "live status follows media time");
                 ok(
-                        Math.abs(gains[0] - .7071) < .002 && Math.abs(gains[1] - .7071) < .002,
-                        "controller equal power midpoint");
+                        Math.abs(gains[0] - .5) < .002 && Math.abs(gains[1] - .5) < .002,
+                        "controller protects aligned peaks at the midpoint");
                 ok(get(ctrl, "fadePhase").toString().equals("FADE_IN"), "dominance handoff");
                 if (lossless) {
                     openSettings();
@@ -728,8 +796,9 @@ public class Probe extends Instrumentation {
 
     void restoreVerbose() throws Exception {
         if (!originalVerbose) toggleVerbose();
-        ok(getTargetContext().getSharedPreferences("ca.saboor.automix", 0)
-                .getBoolean("verbose", false) == originalVerbose, "restore verbose mode");
+        android.content.SharedPreferences prefs = getTargetContext().getSharedPreferences("ca.saboor.automix", 0);
+        // Wait for asynchronous preference writes before instrumentation exits.
+        ok(prefs.edit().commit() && prefs.getBoolean("verbose", false) == originalVerbose, "restore verbose mode");
     }
 
     // Let Apple's renderer configure the sink for a decoder reporting this bit depth.
@@ -749,7 +818,15 @@ public class Probe extends Instrumentation {
         }
         Object renderer = ctor.newInstance(args);
         put(renderer, "audioCodec", wrap(APP + "playback.renderer.SVAudioCodec",
-                (p, m, a) -> m.getName().equals("bitsPerChannel") ? bits : dummy(m.getReturnType())));
+                (p, m, a) -> {
+                    switch (m.getName()) {
+                        case "bitsPerChannel": return bits;
+                        case "numberOfChannels": return 2;
+                        case "samplingRate": return rate;
+                        case "framesPerPacket": return 4096;
+                        default: return dummy(m.getReturnType());
+                    }
+                }));
         put(renderer, "decoderOutputNumOfChannels", 2);
         put(renderer, "decoderOutputSampleRate", rate);
         Class<?> format = type(EX + "Format");
@@ -914,6 +991,10 @@ public class Probe extends Instrumentation {
             floatAudio(PCM32, 192000, 1.033f);
             floatAudio(FLOAT, 44100, .9375f);
             renderers();
+            for (float speed : new float[]{1f, .9375f, 1.033f}) {
+                pcm16Tempo(speed, 110);
+                pcm16Tempo(speed, 4200);
+            }
             losslessPair(24, 32);
             losslessPair(16, 24);
             losslessPair(24, 16);

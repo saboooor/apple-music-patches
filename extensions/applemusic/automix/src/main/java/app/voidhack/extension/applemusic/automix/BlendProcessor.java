@@ -6,6 +6,8 @@ import com.google.android.exoplayer2.audio.BaseAudioProcessor;
 
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 import java.util.Arrays;
 import java.util.WeakHashMap;
 
@@ -42,6 +44,12 @@ public final class BlendProcessor extends BaseAudioProcessor {
         AudioProcessor[] result = Arrays.copyOf(original, original.length + 1, AudioProcessor[].class);
         result[original.length] = new BlendProcessor(bus);
         return result;
+    }
+
+    /** Read the native PCM bytes without changing the decoder's view or moving its position. */
+    public static ShortBuffer pcm16View(ByteBuffer input) {
+        if (input.order() != ByteOrder.nativeOrder()) input = input.duplicate().order(ByteOrder.nativeOrder());
+        return input.asShortBuffer();
     }
 
     // This player normally skips all processors for decoded float input. Only our

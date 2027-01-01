@@ -39,6 +39,8 @@ Add the source to Morphe Manager with the button below, or enter `https://github
 
 ### AutoMix
 
+> **Updating from v1.17.0 or v1.18.0-dev.1?** Turn off AutoMix until you repatch Apple Music with the fix for loud static during 16-bit tempo changes. Updating the patch source alone leaves the installed app unchanged.
+
 1. In Morphe Manager, choose an original Apple Music installer. AutoMix supports **7.0.0**, **7.0.1**, **7.0.2**, **7.0.3** and **7.1.0** on Android 11 or later. For split installs, use a complete XAPK.
 2. Select **AutoMix** from this source. Choose just one copy of each patch if you also have Nich87’s source or a standalone AutoMix bundle installed.
 3. In Apple Music, set **Settings → Audio → Crossfade → Automatic**. Open **Settings → Audio → AutoMix** or **Settings → Saboor Patches → Audio & Playback → AutoMix**.
@@ -48,6 +50,8 @@ AutoMix matches beats, swaps the bass between songs and eases the next track bac
 **Lossless and Hi-Res Lossless** work automatically in stereo. Leave your audio quality setting as it is. When Apple Music uses floating-point audio, AutoMix adjusts tempo at the original sample rate without reducing it to 16-bit. Verbose mode shows **Tempo ramp (float PCM)** during these adjustments. The mix changes audio samples, so USB Direct and bit-perfect modes can disable crossfading.
 
 **Beat looping** starts on. When both songs have a clear pulse and the vocals are unlikely to clash, AutoMix repeats one or two beats of the outgoing song twice as the bass switches. The song keeps playing underneath, so the loop adds no time. Turn it off to keep beat matching without repeats.
+
+**Filter sweep** gently softens the outgoing song’s highs and the incoming song’s lows. Switch it off to keep beat matching, beat loops and the bass handoff without the sweep. AutoMix limits the combined volume of both songs during the overlap.
 
 **Longer skips** is off by default. **Soften overlapping vocals** reduces competing sounds in the stereo centre and can also affect instruments. No model download is needed.
 
