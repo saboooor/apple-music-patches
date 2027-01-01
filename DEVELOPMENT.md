@@ -53,29 +53,30 @@ does not prove the Android bundle was produced.
 
 Download the official Morphe Desktop release into ignored `.local/tools/`
 or use an existing installation. Check its `--help` for the current listing
-and patching commands. Desktop `v1.20.0` is compatible with the pinned Patcher:
+and patching commands. These examples use Desktop `v2.9.0`.
 
 ```sh
 mkdir -p .local/tools
-gh release download v1.20.0 --repo MorpheApp/morphe-desktop \
-  --pattern 'morphe-desktop-1.20.0-all.jar' --dir .local/tools
-java -jar .local/tools/morphe-desktop-1.20.0-all.jar --help
-java -jar .local/tools/morphe-desktop-1.20.0-all.jar list-patches \
-  --patches patches/build/libs/patches-1.0.0.mpp \
+gh release download v2.9.0 --repo MorpheApp/morphe-desktop \
+  --pattern 'morphe-desktop-2.9.0-all.jar' --dir .local/tools
+java -jar .local/tools/morphe-desktop-2.9.0-all.jar --help
+java -jar .local/tools/morphe-desktop-2.9.0-all.jar list-patches \
+  --patches patches/build/libs/patches-*.mpp \
   --with-packages --with-versions
 ```
 
 Select the actual `.mpp` filename for the version being built.
-Desktop `v1.20.0` and this project both use Patcher `2.1.0`. Use a compatible
-Desktop/Patcher version when upgrading `gradle/libs.versions.toml`.
-Load the local `.mpp` before testing it on a
-target APK. Do not run `generatePatchesList` merely to validate loading:
-that task replaces the release-managed `patches-list.json`.
+Desktop `v1.20.0` can list the bundle, but its cross-DEX verifier rejects missing
+SLF4J references in the original Apple Music 7.1.0 JavaCPP adapter. The affected
+`classes.dex` is byte-for-byte unchanged by AutoMix. Desktop `v2.9.0` passes full
+verification. Recheck compatibility when updating `gradle/libs.versions.toml`.
+Use `list-patches` to check bundle loading. The `generatePatchesList` task
+replaces the release-managed `patches-list.json`.
 
 The Apple Music patches target `com.apple.android.music` 7.0.0 (1614),
-7.0.1 (1622), 7.0.2 (1624), 7.0.3 (1626), 7.1.0-beta (1629), and 7.1.0 (1635). Their tested
-input is an APK merged from an arm64 split set. Merge APKM or XAPK splits before
-applying the patches. Each patch can be selected independently. AutoMix is restricted to the five stable versions and has also been tested with the original XAPK inputs.
+7.0.1 (1622), 7.0.2 (1624), 7.0.3 (1626), 7.1.0-beta (1629), and 7.1.0 (1635). The upstream tests used an APK merged
+from ARM64 splits. Desktop 2.9.0 also accepts a complete original XAPK directly.
+AutoMix targets the five stable versions only. Each patch can be selected independently.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
 
@@ -91,7 +92,7 @@ AutoMix targets the five stable versions above. Use the original ARM64 XAPK with
 With a built bundle and original installer in the working directory, run the following command.
 
 ```sh
-java -Xmx3g -jar morphe-desktop-2.9.0-all.jar patch \
+java -Xmx3g -jar .local/tools/morphe-desktop-2.9.0-all.jar patch \
   --patches patches/build/libs/patches-*.mpp --exclusive --enable AutoMix \
   --validate --verify-with-sdk="$ANDROID_HOME" --out .local/mixed.apk AppleMusic.xapk
 ```
@@ -923,9 +924,9 @@ building the bundle.
 Apply only the real patch to a local APK with Morphe Desktop:
 
 ```sh
-java -jar .local/tools/morphe-desktop-1.20.0-all.jar patch \
-  --patches patches/build/libs/patches-1.0.0.mpp --exclusive \
-  --enable 'Liquid Glass bottom bar' --validate --bytecode-mode=FULL \
+java -jar .local/tools/morphe-desktop-2.9.0-all.jar patch \
+  --patches patches/build/libs/patches-*.mpp --exclusive \
+  --enable 'Liquid Glass bottom bar' --validate \
   --out .local/applemusic/applemusic-7.0.0-liquid.apk \
   .local/applemusic/applemusic-7.0.0-merged.apk
 ```
