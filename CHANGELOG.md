@@ -1,3 +1,9 @@
+## [1.18.0-dev.3](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.2...v1.18.0-dev.3) (2027-01-01)
+
+### ✨ New Features
+
+* mix vocals and backing tracks in longer AutoMix transitions ([7dc18f2](https://github.com/saboooor/apple-music-patches/commit/7dc18f2f9cb41e75797a066a7160161896785848))
+
 ## [1.18.0-dev.2](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.1...v1.18.0-dev.2) (2027-01-01)
 
 ### 🐛 Bug Fixes

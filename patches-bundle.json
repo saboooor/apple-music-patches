@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-01T16:55:52",
-  "description": "## [1.18.0-dev.2](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.1...v1.18.0-dev.2) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* prevent loud static during AutoMix tempo changes and soften filter sweeps ([c555c88](https://github.com/saboooor/apple-music-patches/commit/c555c88ba829c2325a0a8d2badaa17475d734a0b))",
-  "download_url": "https://github.com/saboooor/apple-music-patches/releases/download/v1.18.0-dev.2/patches-1.18.0-dev.2.mpp",
+  "created_at": "2027-01-01T18:48:26",
+  "description": "## [1.18.0-dev.3](https://github.com/saboooor/apple-music-patches/compare/v1.18.0-dev.2...v1.18.0-dev.3) (2027-01-01)\n\n### ✨ New Features\n\n* mix vocals and backing tracks in longer AutoMix transitions ([7dc18f2](https://github.com/saboooor/apple-music-patches/commit/7dc18f2f9cb41e75797a066a7160161896785848))",
+  "download_url": "https://github.com/saboooor/apple-music-patches/releases/download/v1.18.0-dev.3/patches-1.18.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "1.18.0-dev.2"
+  "version": "1.18.0-dev.3"
 }
